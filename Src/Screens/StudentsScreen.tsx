@@ -1,0 +1,235 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Alert,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { Student } from '../types';
+
+type Props = {
+  students: Student[];
+  onStudentsChange?: (students: Student[]) => void;
+};
+
+const emptyForm = {
+  fullName: '',
+  phone: '',
+  packageLessons: '25',
+  drivenHours: '0',
+  price: '0',
+  paid: '0',
+  category: 'B',
+  comment: '',
+};
+
+export default function StudentsScreen({ students, onStudentsChange }: Props) {
+  const [items, setItems] = useState<Student[]>(students);
+  const [query, setQuery] = useState('');
+  const [showArchived, setShowArchived] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [form, setForm] = useState(emptyForm);
+
+  useEffect(() => {
+    setItems(students);
+  }, [students]);
+
+  const updateItems = (next: Student[]) => {
+    setItems(next);
+    onStudentsChange?.(next);
+  };
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return items.filter((student) => {
+      const archiveMatch = showArchived ? student.archived : !student.archived;
+      const searchMatch =
+        !q || `${student.fullName} ${student.phone}`.toLowerCase().includes(q);
+      return archiveMatch && searchMatch;
+    });
+  }, [items, query, showArchived]);
+
+  const setField = (key: keyof typeof emptyForm, value: string) => {
+    setForm((current) => ({ ...current, [key]: value }));
+  };
+
+  const startAdd = () => {
+    setEditingId(null);
+    setForm(emptyForm);
+  };
+
+  const startEdit = (student: Student) => {
+    setEditingId(student.id);
+    setForm({
+      fullName: student.fullName,
+      phone: student.phone,
+      packageLessons: String(student.packageLessons),
+      drivenHours: String(student.drivenHours),
+      price: String(student.price),
+      paid: String(student.paid),
+      category: student.category || 'B',
+      comment: student.comment || '',
+    });
+  };
+
+  const saveStudent = () => {
+    const fullName = form.fullName.trim();
+    if (!fullName) {
+      Alert.alert('Нужно ФИО', 'Введите фамилию, имя и отчество ученика.');
+      return;
+    }
+
+    const packageLessons = Math.max(0, Number(form.packageLessons) || 25);
+    const drivenHours = Math.max(0, Number(form.drivenHours) || 0);
+    const price = Math.max(0, Number(form.price) || 0);
+    const paid = Math.max(0, Number(form.paid) || 0);
+
+    if (editingId) {
+      updateItems(items.map((student) =>
+        student.id === editingId
+          ? { ...student, fullName, phone: form.phone.trim(), packageLessons, drivenHours, price, paid, category: form.category.trim(), comment: form.comment.trim() }
+          : student
+      ));
+    } else {
+      const newStudent: Student = {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        fullName,
+        phone: form.phone.trim(),
+        packageLessons,
+        drivenHours,
+        archived: false,
+        paid,
+        price,
+        category: form.category.trim() || 'B',
+        comment: form.comment.trim(),
+      };
+      updateItems([newStudent, ...items]);
+    }
+    setEditingId(null);
+    setForm(emptyForm);
+  };
+
+  const toggleArchive = (student: Student) => {
+    const action = student.archived ? 'вернуть из архива' : 'переместить в архив';
+    Alert.alert('Подтверждение', `Вы хотите ${action} ученика ${student.fullName}?`, [
+      { text: 'Отмена', style: 'cancel' },
+      {
+        text: 'Да',
+        onPress: () => updateItems(items.map((item) =>
+          item.id === student.id ? { ...item, archived: !item.archived } : item
+        )),
+      },
+    ]);
+  };
+
+  const addHours = (student: Student) => {
+    updateItems(items.map((item) =>
+      item.id === student.id ? { ...item, drivenHours: item.drivenHours + 2 } : item
+    ));
+    Alert.alert('Занятие добавлено', 'Добавлено 2 часа вождения. Остаток занятий пересчитан автоматически.');
+  };
+
+  return (
+    <View style={styles.screen}>
+      <Text style={styles.title}>Ученики</Text>
+      <TextInput
+        value={query}
+        onChangeText={setQuery}
+        placeholder="Поиск по ФИО или телефону"
+        style={styles.search}
+      />
+      <View style={styles.toolbar}>
+        <TouchableOpacity style={styles.primaryButton} onPress={startAdd}>
+          <Text style={styles.primaryButtonText}>+ Добавить ученика</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.secondaryButton} onPress={() => setShowArchived(!showArchived)}>
+          <Text style={styles.secondaryButtonText}>{showArchived ? 'Активные' : 'Архив'}</Text>
+        </TouchableOpacity>
+      </View>
+
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.list}>
+        {(editingId !== null || form.fullName !== '' || form.phone !== '') && (
+          <View style={styles.formCard}>
+            <Text style={styles.formTitle}>{editingId ? 'Редактировать ученика' : 'Новый ученик'}</Text>
+            <TextInput style={styles.input} placeholder="ФИО полностью *" value={form.fullName} onChangeText={(v) => setField('fullName', v)} />
+            <TextInput style={styles.input} placeholder="Телефон" value={form.phone} onChangeText={(v) => setField('phone', v)} keyboardType="phone-pad" />
+            <View style={styles.twoColumns}>
+              <TextInput style={[styles.input, styles.half]} placeholder="Пакет занятий" value={form.packageLessons} onChangeText={(v) => setField('packageLessons', v)} keyboardType="numeric" />
+              <TextInput style={[styles.input, styles.half]} placeholder="Проведено часов" value={form.drivenHours} onChangeText={(v) => setField('drivenHours', v)} keyboardType="numeric" />
+            </View>
+            <View style={styles.twoColumns}>
+              <TextInput style={[styles.input, styles.half]} placeholder="Стоимость, ₽" value={form.price} onChangeText={(v) => setField('price', v)} keyboardType="numeric" />
+              <TextInput style={[styles.input, styles.half]} placeholder="Оплачено, ₽" value={form.paid} onChangeText={(v) => setField('paid', v)} keyboardType="numeric" />
+            </View>
+            <TextInput style={styles.input} placeholder="Категория (например, B)" value={form.category} onChangeText={(v) => setField('category', v)} />
+            <TextInput style={[styles.input, styles.comment]} placeholder="Комментарий" value={form.comment} onChangeText={(v) => setField('comment', v)} multiline />
+            <View style={styles.toolbar}>
+              <TouchableOpacity style={styles.primaryButton} onPress={saveStudent}>
+                <Text style={styles.primaryButtonText}>Сохранить</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.secondaryButton} onPress={() => { setEditingId(null); setForm(emptyForm); }}>
+                <Text style={styles.secondaryButtonText}>Отмена</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
+
+        {filtered.map((student) => {
+          const usedLessons = Math.floor(student.drivenHours / 2);
+          const remaining = Math.max(0, student.packageLessons - usedLessons);
+          const debt = Math.max(0, student.price - student.paid);
+          return (
+            <View key={student.id} style={styles.card}>
+              <Text style={styles.name}>{student.fullName}</Text>
+              <Text style={styles.muted}>{student.phone || 'Телефон не указан'} · Категория {student.category || '—'}</Text>
+              <Text style={styles.remaining}>Осталось занятий: {remaining} из {student.packageLessons}</Text>
+              <Text style={styles.muted}>Проведено часов: {student.drivenHours} · Долг: {debt.toLocaleString('ru-RU')} ₽</Text>
+              {!!student.comment && <Text style={styles.commentText}>{student.comment}</Text>}
+              <View style={styles.toolbar}>
+                <TouchableOpacity style={styles.secondaryButton} onPress={() => startEdit(student)}>
+                  <Text style={styles.secondaryButtonText}>Изменить</Text>
+                </TouchableOpacity>
+                {!showArchived && (
+                  <TouchableOpacity style={styles.secondaryButton} onPress={() => addHours(student)}>
+                    <Text style={styles.secondaryButtonText}>Занятие +2 часа</Text>
+                  </TouchableOpacity>
+                )}
+                <TouchableOpacity style={styles.secondaryButton} onPress={() => toggleArchive(student)}>
+                  <Text style={styles.secondaryButtonText}>{student.archived ? 'Вернуть' : 'В архив'}</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          );
+        })}
+        {filtered.length === 0 && <Text style={styles.empty}>Учеников пока нет.</Text>}
+      </ScrollView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, padding: 16 },
+  title: { fontSize: 25, fontWeight: '800', color: '#172554', marginBottom: 12 },
+  search: { backgroundColor: '#fff', borderRadius: 12, padding: 13, marginBottom: 10 },
+  toolbar: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginBottom: 8 },
+  primaryButton: { backgroundColor: '#1d4ed8', paddingVertical: 11, paddingHorizontal: 14, borderRadius: 10 },
+  primaryButtonText: { color: '#fff', fontWeight: '700' },
+  secondaryButton: { backgroundColor: '#e2e8f0', paddingVertical: 10, paddingHorizontal: 12, borderRadius: 10 },
+  secondaryButtonText: { color: '#1e293b', fontWeight: '600' },
+  list: { paddingBottom: 24 },
+  formCard: { backgroundColor: '#eff6ff', borderRadius: 14, padding: 13, marginBottom: 12, gap: 8 },
+  formTitle: { fontSize: 18, fontWeight: '800', color: '#172554' },
+  input: { backgroundColor: '#fff', borderRadius: 9, padding: 11, borderWidth: 1, borderColor: '#dbeafe' },
+  twoColumns: { flexDirection: 'row', gap: 8 },
+  half: { flex: 1, minWidth: 0 },
+  comment: { minHeight: 65, textAlignVertical: 'top' },
+  card: { backgroundColor: '#fff', padding: 14, borderRadius: 13, marginBottom: 10 },
+  name: { fontSize: 17, fontWeight: '700', color: '#172554' },
+  muted: { color: '#64748b', marginTop: 5 },
+  remaining: { color: '#166534', fontWeight: '700', marginTop: 9 },
+  commentText: { color: '#475569', marginTop: 8 },
+  empty: { color: '#64748b', textAlign: 'center', padding: 20 },
+});

@@ -1,30 +1,133 @@
-import React, { useMemo, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Appointment, Instructor, Student, WorkSlot } from '../types';
-type Props={students:Student[];appointments:Appointment[];onAppointmentsChange:(items:Appointment[])=>void;instructors:Instructor[];workSlots:WorkSlot[];onWorkSlotsChange:(items:WorkSlot[])=>void};
-const makeId=()=>`${Date.now()}-${Math.random().toString(36).slice(2,8)}`;
-const keyDate=(d:Date)=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-const parseDate=(v:string)=>{const [y,m,d]=v.split('-').map(Number);return new Date(y,m-1,d);};
-const weekStart=(d:Date)=>{const x=new Date(d);x.setDate(x.getDate()-((x.getDay()+6)%7));x.setHours(0,0,0,0);return x;};
-const dayNames=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
-export default function CalendarScreen({students,appointments,onAppointmentsChange,instructors,workSlots,onWorkSlotsChange}:Props){
- const [week,setWeek]=useState(()=>weekStart(new Date())); const [instructorId,setInstructorId]=useState(instructors[0]?.id||''); const [newTime,setNewTime]=useState('09:00'); const [selectedSlot,setSelectedSlot]=useState<WorkSlot|null>(null); const [studentId,setStudentId]=useState(students.find(x=>!x.archived)?.id||'');
- const activeStudents=students.filter(x=>!x.archived); const days=useMemo(()=>Array.from({length:7},(_,i)=>{const d=new Date(week);d.setDate(d.getDate()+i);return keyDate(d)}),[week]);
- const slots=workSlots.filter(x=>x.instructorId===instructorId&&days.includes(x.date)).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
- const booked=(slot:WorkSlot)=>appointments.find(a=>a.date===slot.date&&a.time===slot.time&&a.instructorId===slot.instructorId&&a.status!=='Отменено');
- const addSlot=(date:string)=>{if(!instructorId){Alert.alert('Выберите инструктора','Сначала добавьте и выберите инструктора.');return;}if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(newTime)){Alert.alert('Неверное время','Введите время в формате ЧЧ:ММ.');return;}if(workSlots.some(x=>x.instructorId===instructorId&&x.date===date&&x.time===newTime)){Alert.alert('Такой слот уже есть','Выберите другое время.');return;}onWorkSlotsChange([...workSlots,{id:makeId(),instructorId,date,time:newTime}]);};
- const book=()=>{if(!selectedSlot)return;const student=activeStudents.find(x=>x.id===studentId);if(!student){Alert.alert('Выберите ученика','Добавьте ученика или выберите его в списке.');return;}if(booked(selectedSlot)){Alert.alert('Время занято','Этот слот уже забронирован.');return;}const item:Appointment={id:makeId(),date:selectedSlot.date,time:selectedSlot.time,duration:2,studentId:student.id,studentName:student.fullName,status:'Запланировано',note:'',instructorId};onAppointmentsChange([...appointments,item]);setSelectedSlot(null);};
- const copyDay=(source:string,target:string)=>{const sourceSlots=workSlots.filter(x=>x.instructorId===instructorId&&x.date===source);if(!sourceSlots.length){Alert.alert('Нет времени для копирования','Сначала добавьте слоты в исходный день.');return;}const keep=workSlots.filter(x=>!(x.instructorId===instructorId&&x.date===target));const copied=sourceSlots.map(x=>({id:makeId(),instructorId,date:target,time:x.time}));onWorkSlotsChange([...keep,...copied]);};
- const shift=(n:number)=>{const d=new Date(week);d.setDate(d.getDate()+7*n);setWeek(d);setSelectedSlot(null);};
- return <ScrollView style={s.screen} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
-  <Text style={s.heading}>Расписание занятий</Text><Text style={s.sub}>Свободное время ведётся отдельно для каждого инструктора.</Text>
-  <View style={s.card}><Text style={s.label}>Инструктор</Text>{instructors.length===0?<Text style={s.hint}>Сначала добавьте инструкторов в разделе «Инструкторы».</Text>:<View style={s.chips}>{instructors.map(x=><TouchableOpacity key={x.id} onPress={()=>{setInstructorId(x.id);setSelectedSlot(null)}} style={[s.chip,instructorId===x.id&&s.chipActive]}><Text style={[s.chipText,instructorId===x.id&&s.chipTextActive]}>{x.fullName}</Text></TouchableOpacity>)}</View>}
-   <View style={s.weekNav}><TouchableOpacity onPress={()=>shift(-1)} style={s.navBtn}><Text style={s.navText}>‹</Text></TouchableOpacity><Text style={s.weekTitle}>{days[0].slice(8,10)}.{days[0].slice(5,7)} — {days[6].slice(8,10)}.{days[6].slice(5,7)}</Text><TouchableOpacity onPress={()=>shift(1)} style={s.navBtn}><Text style={s.navText}>›</Text></TouchableOpacity></View>
-   {days.map((day,i)=>{const daySlots=slots.filter(x=>x.date===day);return <View key={day} style={s.dayRow}><View style={s.dayHead}><Text style={s.dayName}>{dayNames[i]}  {day.slice(8,10)}.{day.slice(5,7)}</Text><TouchableOpacity onPress={()=>addSlot(day)} style={s.plus}><Text style={s.plusText}>+ Добавить время</Text></TouchableOpacity></View><View style={s.slotWrap}>{daySlots.length===0?<Text style={s.hint}>Нет свободных слотов</Text>:daySlots.map(slot=>{const appointment=booked(slot);const active=selectedSlot?.id===slot.id;return <TouchableOpacity key={slot.id} disabled={!!appointment} onPress={()=>setSelectedSlot(slot)} style={[s.slot,appointment&&s.slotBooked,active&&s.slotSelected]}><Text style={[s.slotText,appointment&&s.slotBookedText]}>{slot.time}</Text>{!!appointment&&<Text style={s.bookedName}>{appointment.studentName}</Text>}</TouchableOpacity>})}</View><View style={s.copyLine}><Text style={s.copyLabel}>Скопировать расписание этого дня:</Text>{days.filter(x=>x!==day).map((target,j)=><TouchableOpacity key={target} onPress={()=>copyDay(day,target)}><Text style={s.copyDay}>{dayNames[days.indexOf(target)]}</Text></TouchableOpacity>)}</View></View>})}
-   <Text style={s.label}>Время нового слота</Text><View style={s.timeRow}><TextInput value={newTime} onChangeText={setNewTime} placeholder="09:00" style={[s.input,{flex:1}]}/><Text style={s.hint}>Формат ЧЧ:ММ</Text></View>
-  </View>
-  {selectedSlot&&<View style={s.card}><Text style={s.section}>Запись ученика на {selectedSlot.date.split('-').reverse().join('.')} в {selectedSlot.time}</Text>{activeStudents.length===0?<Text style={s.hint}>Сначала добавьте ученика.</Text>:<View style={s.chips}>{activeStudents.map(x=><TouchableOpacity key={x.id} onPress={()=>setStudentId(x.id)} style={[s.chip,studentId===x.id&&s.chipActive]}><Text style={[s.chipText,studentId===x.id&&s.chipTextActive]}>{x.fullName}</Text></TouchableOpacity>)}</View>}<TouchableOpacity onPress={book} style={s.add}><Text style={s.addText}>Записать ученика</Text></TouchableOpacity></View>}
-  <View style={s.card}><Text style={s.section}>Легенда</Text><Text style={s.hint}>Зелёная рамка — свободное время. Серый слот с именем — занятие уже назначено. Нажмите на свободное время, чтобы выбрать ученика.</Text></View>
- </ScrollView>;
+
+type Props = {
+  students: Student[];
+  appointments: Appointment[];
+  onAppointmentsChange: (items: Appointment[]) => void;
+  instructors: Instructor[];
+  workSlots: WorkSlot[];
+  onWorkSlotsChange: (items: WorkSlot[]) => void;
+};
+const makeId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+const dateKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const monday = (d: Date) => { const x = new Date(d); x.setDate(x.getDate()-((x.getDay()+6)%7)); x.setHours(0,0,0,0); return x; };
+const names = ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
+const pad = (n: number) => String(n).padStart(2,'0');
+
+function Wheel({ values, value, onChange }: { values: number[]; value: number; onChange: (n:number)=>void }) {
+  const ref = useRef<ScrollView>(null);
+  useEffect(() => { const t=setTimeout(()=>ref.current?.scrollTo({y:value*44,animated:false}),70); return ()=>clearTimeout(t); },[value]);
+  return <ScrollView ref={ref} style={s.wheel} contentContainerStyle={s.wheelContent} showsVerticalScrollIndicator={false} snapToInterval={44} decelerationRate="fast"
+    onMomentumScrollEnd={e=>onChange(values[Math.max(0,Math.min(values.length-1,Math.round(e.nativeEvent.contentOffset.y/44)))])}>
+    {values.map(n=><View key={n} style={s.wheelItem}><Text style={[s.wheelText,n===value&&s.wheelActive]}>{pad(n)}</Text></View>)}
+  </ScrollView>;
 }
-const s=StyleSheet.create({screen:{flex:1,backgroundColor:'#f1f5f9'},content:{padding:14,paddingBottom:28},heading:{fontSize:24,fontWeight:'800',color:'#172554'},sub:{color:'#64748b',marginTop:5,marginBottom:14,lineHeight:20},card:{backgroundColor:'#fff',borderRadius:14,padding:14,marginBottom:14},section:{fontSize:18,fontWeight:'800',color:'#172554',marginBottom:12},label:{color:'#334155',fontWeight:'700',marginTop:5,marginBottom:8},chips:{flexDirection:'row',flexWrap:'wrap',gap:7},chip:{borderWidth:1,borderColor:'#cbd5e1',borderRadius:9,padding:9},chipActive:{backgroundColor:'#dbeafe',borderColor:'#2563eb'},chipText:{color:'#334155',fontWeight:'600'},chipTextActive:{color:'#1d4ed8'},weekNav:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:16,marginBottom:10},navBtn:{paddingHorizontal:15,paddingVertical:4,backgroundColor:'#eff6ff',borderRadius:8},navText:{fontSize:25,color:'#1d4ed8',fontWeight:'700'},weekTitle:{fontSize:16,fontWeight:'800',color:'#172554'},dayRow:{borderTopWidth:1,borderTopColor:'#e2e8f0',paddingTop:11,paddingBottom:10},dayHead:{flexDirection:'row',alignItems:'center',justifyContent:'space-between'},dayName:{fontSize:15,fontWeight:'800',color:'#172554'},plus:{backgroundColor:'#eff6ff',borderRadius:7,paddingVertical:6,paddingHorizontal:9},plusText:{color:'#1d4ed8',fontWeight:'700',fontSize:12},slotWrap:{flexDirection:'row',flexWrap:'wrap',gap:7,marginTop:9},slot:{borderWidth:1.5,borderColor:'#16a34a',borderRadius:8,paddingVertical:9,paddingHorizontal:13,backgroundColor:'#f0fdf4',minWidth:66,alignItems:'center'},slotSelected:{backgroundColor:'#dcfce7',borderWidth:2,borderColor:'#15803d'},slotBooked:{backgroundColor:'#e2e8f0',borderColor:'#94a3b8'},slotText:{color:'#166534',fontWeight:'800'},slotBookedText:{color:'#475569'},bookedName:{fontSize:10,color:'#475569',marginTop:3},hint:{color:'#64748b',lineHeight:20},copyLine:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:7,marginTop:8},copyLabel:{fontSize:11,color:'#64748b'},copyDay:{fontSize:11,color:'#2563eb',fontWeight:'800',padding:3},input:{borderWidth:1,borderColor:'#cbd5e1',borderRadius:9,paddingHorizontal:11,paddingVertical:10,color:'#0f172a'},timeRow:{flexDirection:'row',alignItems:'center',gap:10},add:{backgroundColor:'#1d4ed8',padding:14,borderRadius:10,alignItems:'center',marginTop:15},addText:{color:'#fff',fontWeight:'800'}});
+
+export default function CalendarScreen({students,appointments,onAppointmentsChange,instructors,workSlots,onWorkSlotsChange}:Props) {
+  const [week,setWeek]=useState(()=>monday(new Date()));
+  const [instructorId,setInstructorId]=useState(instructors[0]?.id||'');
+  const [editing,setEditing]=useState<WorkSlot|null>(null);
+  const [isNew,setIsNew]=useState(false);
+  const [hour,setHour]=useState(9);
+  const [minute,setMinute]=useState(0);
+  const [studentId,setStudentId]=useState(students.find(x=>!x.archived)?.id||'');
+  const activeStudents=students.filter(x=>!x.archived);
+  const days=useMemo(()=>Array.from({length:7},(_,i)=>{const d=new Date(week);d.setDate(d.getDate()+i);return dateKey(d);}),[week]);
+  const slots=workSlots.filter(x=>x.instructorId===instructorId&&days.includes(x.date)).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
+  const booking=(slot:WorkSlot)=>appointments.find(a=>a.date===slot.date&&a.time===slot.time&&a.instructorId===slot.instructorId&&a.status!=='Отменено');
+  const close=()=>{setEditing(null);setIsNew(false);};
+  const open=(slot:WorkSlot|null,date:string)=>{
+    if(!instructorId){Alert.alert('Выберите инструктора','Сначала добавьте и выберите инструктора.');return;}
+    const [h,m]=(slot?.time||'09:00').split(':').map(Number);
+    setHour(h);setMinute(m);setEditing(slot||{id:'',instructorId,date,time:'09:00'});setIsNew(!slot);
+    setStudentId(activeStudents[0]?.id||'');
+  };
+  const time=`${pad(hour)}:${pad(minute)}`;
+  const save=()=>{
+    if(!editing)return;
+    if(workSlots.some(x=>x.instructorId===instructorId&&x.date===editing.date&&x.time===time&&x.id!==editing.id)){Alert.alert('Время уже добавлено','Выберите другое время.');return;}
+    if(isNew) onWorkSlotsChange([...workSlots,{id:makeId(),instructorId,date:editing.date,time}]);
+    else {
+      onWorkSlotsChange(workSlots.map(x=>x.id===editing.id?{...x,time}:x));
+      if(editing.time!==time) onAppointmentsChange(appointments.map(a=>a.date===editing.date&&a.time===editing.time&&a.instructorId===instructorId&&a.status!=='Отменено'?{...a,time}:a));
+    }
+    close();
+  };
+  const remove=()=>{
+    if(!editing||isNew)return;
+    if(booking(editing)){Alert.alert('Слот занят','Сначала отмените запись ученика.');return;}
+    Alert.alert('Удалить свободный слот?',`${editing.date.split('-').reverse().join('.')} · ${editing.time}`,[
+      {text:'Отмена',style:'cancel'},
+      {text:'Удалить',style:'destructive',onPress:()=>{onWorkSlotsChange(workSlots.filter(x=>x.id!==editing.id));close();}}
+    ]);
+  };
+  const book=()=>{
+    if(!editing)return;
+    const student=activeStudents.find(x=>x.id===studentId);
+    if(!student){Alert.alert('Выберите ученика','Сначала добавьте ученика.');return;}
+    if(appointments.some(a=>a.date===editing.date&&a.time===time&&a.instructorId===instructorId&&a.status!=='Отменено')){Alert.alert('Время занято','На это время уже есть запись.');return;}
+    const item:Appointment={id:makeId(),date:editing.date,time,duration:2,studentId:student.id,studentName:student.fullName,status:'Запланировано',note:'',instructorId};
+    if(isNew) onWorkSlotsChange([...workSlots,{id:makeId(),instructorId,date:editing.date,time}]);
+    else if(editing.time!==time) onWorkSlotsChange(workSlots.map(x=>x.id===editing.id?{...x,time}:x));
+    onAppointmentsChange([...appointments,item]);close();
+  };
+  const cancelBooking=(slot:WorkSlot)=>{
+    const a=booking(slot);if(!a)return;
+    Alert.alert('Отменить запись?',`Ученик: ${a.studentName}`,[{text:'Назад',style:'cancel'},{text:'Отменить запись',style:'destructive',onPress:()=>onAppointmentsChange(appointments.map(x=>x.id===a.id?{...x,status:'Отменено'}:x))}]);
+  };
+  const copy=(from:string,to:string)=>{
+    const source=workSlots.filter(x=>x.instructorId===instructorId&&x.date===from);
+    if(!source.length){Alert.alert('Нет времени','В этом дне пока нет слотов.');return;}
+    onWorkSlotsChange([...workSlots.filter(x=>!(x.instructorId===instructorId&&x.date===to)),...source.map(x=>({id:makeId(),instructorId,date:to,time:x.time}))]);
+  };
+  const shift=(n:number)=>{const d=new Date(week);d.setDate(d.getDate()+7*n);setWeek(d);close();};
+  const currentBooking=editing&&!isNew?booking(editing):undefined;
+
+  return <ScrollView style={s.screen} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
+    <Text style={s.heading}>Расписание занятий</Text>
+    <Text style={s.subtitle}>Свободное время ведётся отдельно для каждого инструктора.</Text>
+    <View style={s.card}>
+      <Text style={s.label}>Инструктор</Text>
+      {instructors.length===0?<Text style={s.hint}>Сначала добавьте инструкторов в разделе «Инструкторы».</Text>:
+        <View style={s.chips}>{instructors.map(x=><TouchableOpacity key={x.id} onPress={()=>{setInstructorId(x.id);close();}} style={[s.chip,instructorId===x.id&&s.chipOn]}><Text style={[s.chipText,instructorId===x.id&&s.chipTextOn]}>{x.fullName}</Text></TouchableOpacity>)}</View>}
+      <View style={s.weekNav}>
+        <TouchableOpacity onPress={()=>shift(-1)} style={s.navButton}><Text style={s.navArrow}>‹</Text></TouchableOpacity>
+        <Text style={s.weekText}>{days[0].slice(8,10)}.{days[0].slice(5,7)} — {days[6].slice(8,10)}.{days[6].slice(5,7)}</Text>
+        <TouchableOpacity onPress={()=>shift(1)} style={s.navButton}><Text style={s.navArrow}>›</Text></TouchableOpacity>
+      </View>
+      {days.map((day,i)=>{
+        const list=slots.filter(x=>x.date===day);
+        return <View key={day} style={s.day}>
+          <View style={s.dayHead}><Text style={s.dayTitle}>{names[i]} {day.slice(8,10)}.{day.slice(5,7)}</Text><TouchableOpacity onPress={()=>open(null,day)} style={s.addTime}><Text style={s.addTimeText}>+ Добавить время</Text></TouchableOpacity></View>
+          <View style={s.slotWrap}>{list.length===0?<Text style={s.hint}>Нет свободных слотов</Text>:list.map(slot=>{
+            const a=booking(slot);
+            return <TouchableOpacity key={slot.id} onPress={()=>open(slot,day)} style={[s.slot,a&&s.bookedSlot]}>
+              <Text style={[s.slotTime,a&&s.bookedText]}>{slot.time}</Text>{!!a&&<Text style={s.studentName}>{a.studentName}</Text>}
+            </TouchableOpacity>;
+          })}</View>
+          <View style={s.copyLine}><Text style={s.copyLabel}>Скопировать расписание этого дня:</Text>{days.filter(x=>x!==day).map(target=><TouchableOpacity key={target} onPress={()=>copy(day,target)}><Text style={s.copyDay}>{names[days.indexOf(target)]}</Text></TouchableOpacity>)}</View>
+        </View>;
+      })}
+    </View>
+    <Modal visible={!!editing} transparent animationType="slide" onRequestClose={close}>
+      <View style={s.overlay}><View style={s.modal}>
+        <View style={s.modalHead}><Text style={s.modalTitle}>{isNew?'Добавить свободное время':'Настройки слота'}</Text><TouchableOpacity onPress={close}><Text style={s.close}>✕</Text></TouchableOpacity></View>
+        {!!editing&&<Text style={s.modalSub}>{editing.date.split('-').reverse().join('.')} · {instructors.find(x=>x.id===instructorId)?.fullName||'Инструктор'}</Text>}
+        <Text style={s.label}>Время начала</Text>
+        <View style={s.wheelRow}><View style={s.wheelCol}><Text style={s.caption}>ЧАСЫ</Text><Wheel values={Array.from({length:24},(_,i)=>i)} value={hour} onChange={setHour}/></View><Text style={s.colon}>:</Text><View style={s.wheelCol}><Text style={s.caption}>МИНУТЫ</Text><Wheel values={Array.from({length:60},(_,i)=>i)} value={minute} onChange={setMinute}/></View></View>
+        {currentBooking?<View style={s.bookingBox}><Text style={s.bookingTitle}>Слот занят</Text><Text style={s.bookingStudent}>{currentBooking.studentName}</Text><TouchableOpacity onPress={()=>editing&&cancelBooking(editing)} style={s.cancelBooking}><Text style={s.cancelBookingText}>Отменить запись ученика</Text></TouchableOpacity></View>:
+          <><Text style={s.label}>Записать ученика</Text>{activeStudents.length===0?<Text style={s.hint}>Сначала добавьте ученика в разделе «Ученики».</Text>:
+            <ScrollView style={s.studentList} nestedScrollEnabled>{activeStudents.map(x=><TouchableOpacity key={x.id} onPress={()=>setStudentId(x.id)} style={[s.studentRow,studentId===x.id&&s.studentOn]}><Text style={[s.studentText,studentId===x.id&&s.studentTextOn]}>{x.fullName}</Text>{studentId===x.id&&<Text style={s.check}>✓</Text>}</TouchableOpacity>)}</ScrollView>}</>}
+        <TouchableOpacity onPress={save} style={s.primary}><Text style={s.primaryText}>{isNew?'Сохранить время':'Сохранить изменения'}</Text></TouchableOpacity>
+        {!isNew&&!currentBooking&&<TouchableOpacity onPress={remove} style={s.delete}><Text style={s.deleteText}>Удалить слот</Text></TouchableOpacity>}
+        {!currentBooking&&<TouchableOpacity onPress={book} style={s.bookButton}><Text style={s.bookButtonText}>Записать выбранного ученика</Text></TouchableOpacity>}
+      </View></View>
+    </Modal>
+  </ScrollView>;
+}
+
+const s=StyleSheet.create({
+  screen:{flex:1,backgroundColor:'#f1f5f9'},content:{padding:14,paddingBottom:28},heading:{fontSize:24,fontWeight:'800',color:'#172554'},subtitle:{color:'#64748b',marginTop:5,marginBottom:14,lineHeight:20},card:{backgroundColor:'#fff',borderRadius:14,padding:14,marginBottom:14},label:{color:'#334155',fontWeight:'700',marginTop:9,marginBottom:8},hint:{color:'#64748b',lineHeight:20},chips:{flexDirection:'row',flexWrap:'wrap',gap:7},chip:{borderWidth:1,borderColor:'#cbd5e1',borderRadius:9,padding:9},chipOn:{backgroundColor:'#dbeafe',borderColor:'#2563eb'},chipText:{color:'#334155',fontWeight:'600'},chipTextOn:{color:'#1d4ed8'},weekNav:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:16,marginBottom:10},navButton:{paddingHorizontal:15,paddingVertical:4,backgroundColor:'#eff6ff',borderRadius:8},navArrow:{fontSize:25,color:'#1d4ed8',fontWeight:'700'},weekText:{fontSize:16,fontWeight:'800',color:'#172554'},day:{borderTopWidth:1,borderTopColor:'#e2e8f0',paddingTop:11,paddingBottom:10},dayHead:{flexDirection:'row',alignItems:'center',justifyContent:'space-between'},dayTitle:{fontSize:15,fontWeight:'800',color:'#172554'},addTime:{backgroundColor:'#eff6ff',borderRadius:7,paddingVertical:7,paddingHorizontal:9},addTimeText:{color:'#1d4ed8',fontWeight:'700',fontSize:12},slotWrap:{flexDirection:'row',flexWrap:'wrap',gap:7,marginTop:9},slot:{borderWidth:1.5,borderColor:'#16a34a',borderRadius:8,paddingVertical:9,paddingHorizontal:13,backgroundColor:'#f0fdf4',minWidth:66,alignItems:'center'},bookedSlot:{backgroundColor:'#e2e8f0',borderColor:'#94a3b8'},slotTime:{color:'#166534',fontWeight:'800'},bookedText:{color:'#475569'},studentName:{fontSize:10,color:'#475569',marginTop:3},copyLine:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:7,marginTop:8},copyLabel:{fontSize:11,color:'#64748b'},copyDay:{fontSize:11,color:'#2563eb',fontWeight:'800',padding:3},overlay:{flex:1,backgroundColor:'rgba(15,23,42,0.55)',justifyContent:'center',padding:15},modal:{backgroundColor:'#fff',borderRadius:20,padding:17,maxHeight:'92%'},modalHead:{flexDirection:'row',alignItems:'center',justifyContent:'space-between'},modalTitle:{fontSize:20,fontWeight:'800',color:'#172554',flex:1},close:{fontSize:22,color:'#64748b',padding:5},modalSub:{color:'#64748b',marginTop:5,marginBottom:8},wheelRow:{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:12,marginTop:5,marginBottom:10},wheelCol:{width:105,alignItems:'center'},caption:{fontSize:11,fontWeight:'800',color:'#64748b',marginBottom:5},wheel:{height:220,width:'100%',backgroundColor:'#f1f5f9',borderRadius:12},wheelContent:{paddingVertical:88},wheelItem:{height:44,alignItems:'center',justifyContent:'center'},wheelText:{fontSize:20,color:'#64748b'},wheelActive:{fontSize:25,fontWeight:'800',color:'#1d4ed8'},colon:{fontSize:25,fontWeight:'800',color:'#172554',marginTop:18},studentList:{maxHeight:135,borderWidth:1,borderColor:'#e2e8f0',borderRadius:10},studentRow:{padding:11,borderBottomWidth:1,borderBottomColor:'#e2e8f0',flexDirection:'row',justifyContent:'space-between'},studentOn:{backgroundColor:'#dbeafe'},studentText:{color:'#334155',fontWeight:'600'},studentTextOn:{color:'#1d4ed8'},check:{color:'#1d4ed8',fontWeight:'900'},bookingBox:{backgroundColor:'#f1f5f9',padding:12,borderRadius:10,marginVertical:8},bookingTitle:{fontWeight:'800',color:'#475569'},bookingStudent:{fontSize:16,fontWeight:'800',color:'#172554',marginTop:3},cancelBooking:{backgroundColor:'#fee2e2',padding:11,borderRadius:9,marginTop:10,alignItems:'center'},cancelBookingText:{color:'#b91c1c',fontWeight:'800'},primary:{backgroundColor:'#1d4ed8',padding:14,borderRadius:11,alignItems:'center',marginTop:14},primaryText:{color:'#fff',fontWeight:'800'},delete:{borderWidth:1,borderColor:'#fecaca',padding:12,borderRadius:11,alignItems:'center',marginTop:9},deleteText:{color:'#dc2626',fontWeight:'800'},bookButton:{backgroundColor:'#ecfdf5',padding:13,borderRadius:11,alignItems:'center',marginTop:9},bookButtonText:{color:'#166534',fontWeight:'800'}
+});

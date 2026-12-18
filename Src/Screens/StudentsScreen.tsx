@@ -60,6 +60,7 @@ export default function StudentsScreen({ students, onStudentsChange }: Props) {
   const startAdd = () => {
     setEditingId(null);
     setForm(emptyForm);
+     setShowForm(false);
      setShowForm(true);
   };
 

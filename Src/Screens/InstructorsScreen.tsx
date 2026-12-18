@@ -1,26 +1,113 @@
-import React, { useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { Instructor } from '../types';
+import React, { useMemo, useState } from 'react';
+import { Alert, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Appointment, Instructor, Student } from '../types';
 
-type Props = { instructors: Instructor[]; onChange: (items: Instructor[]) => void };
-const id = () => `${Date.now()}-${Math.random().toString(36).slice(2,7)}`;
-export default function InstructorsScreen({ instructors, onChange }: Props) {
-  const [name,setName]=useState(''); const [phone,setPhone]=useState(''); const [car,setCar]=useState(''); const [plate,setPlate]=useState(''); const [description,setDescription]=useState(''); const [editingId,setEditingId]=useState<string|null>(null);
-  const reset=()=>{setEditingId(null);setName('');setPhone('');setCar('');setPlate('');setDescription('');};
-  const add=()=>{ if(!name.trim()){Alert.alert('Укажите ФИО','Введите имя инструктора.');return;} const item={id:editingId||id(),fullName:name.trim(),phone:phone.trim(),car:car.trim(),plate:plate.trim(),description:description.trim()}; onChange(editingId?instructors.map(x=>x.id===editingId?item:x):[...instructors,item]); reset(); };
-  const edit=(item:Instructor)=>{setEditingId(item.id);setName(item.fullName);setPhone(item.phone);setCar(item.car);setPlate(item.plate);setDescription(item.description);};
-  const remove=(item:Instructor)=>Alert.alert('Удалить инструктора?',item.fullName,[{text:'Отмена',style:'cancel'},{text:'Удалить',style:'destructive',onPress:()=>onChange(instructors.filter(x=>x.id!==item.id))}]);
+type Props = {
+  instructors: Instructor[];
+  onChange: (items: Instructor[]) => void;
+  students: Student[];
+  appointments: Appointment[];
+  onAppointmentsChange: (items: Appointment[]) => void;
+};
+
+const makeId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+const emptyAppointment = { date: '', time: '', studentId: '', status: 'Запланировано' as Appointment['status'] };
+
+export default function InstructorsScreen({ instructors, onChange, students, appointments, onAppointmentsChange }: Props) {
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [car, setCar] = useState('');
+  const [plate, setPlate] = useState('');
+  const [description, setDescription] = useState('');
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingAppointment, setEditingAppointment] = useState<Appointment | null>(null);
+  const [appointmentForm, setAppointmentForm] = useState(emptyAppointment);
+
+  const activeStudents = useMemo(() => students.filter(student => !student.archived), [students]);
+  const reset = () => { setEditingId(null); setName(''); setPhone(''); setCar(''); setPlate(''); setDescription(''); };
+  const add = () => {
+    if (!name.trim()) { Alert.alert('Укажите ФИО', 'Введите имя инструктора.'); return; }
+    const item: Instructor = { id: editingId || makeId(), fullName: name.trim(), phone: phone.trim(), car: car.trim(), plate: plate.trim(), description: description.trim() };
+    onChange(editingId ? instructors.map(x => x.id === editingId ? item : x) : [...instructors, item]);
+    reset();
+  };
+  const edit = (item: Instructor) => { setEditingId(item.id); setName(item.fullName); setPhone(item.phone); setCar(item.car); setPlate(item.plate); setDescription(item.description); };
+  const remove = (item: Instructor) => {
+    const linked = appointments.filter(a => a.instructorId === item.id && a.status !== 'Отменено');
+    if (linked.length) { Alert.alert('Нельзя удалить инструктора', `У него есть активные записи: ${linked.length}. Сначала перенесите или отмените их.`); return; }
+    Alert.alert('Удалить инструктора?', item.fullName, [{ text: 'Отмена', style: 'cancel' }, { text: 'Удалить', style: 'destructive', onPress: () => onChange(instructors.filter(x => x.id !== item.id)) }]);
+  };
+
+  const openAppointment = (item: Appointment) => {
+    setEditingAppointment(item);
+    setAppointmentForm({ date: item.date, time: item.time, studentId: item.studentId, status: item.status });
+  };
+  const closeAppointment = () => setEditingAppointment(null);
+  const saveAppointment = () => {
+    if (!editingAppointment) return;
+    const date = appointmentForm.date.trim();
+    const time = appointmentForm.time.trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { Alert.alert('Проверьте дату', 'Введите дату в формате ГГГГ-ММ-ДД.'); return; }
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) { Alert.alert('Проверьте время', 'Введите время в формате ЧЧ:ММ.'); return; }
+    const student = activeStudents.find(x => x.id === appointmentForm.studentId);
+    if (!student) { Alert.alert('Выберите ученика', 'Для записи нужен активный ученик.'); return; }
+    const collision = appointments.some(a => a.id !== editingAppointment.id && a.instructorId === editingAppointment.instructorId && a.date === date && a.time === time && a.status !== 'Отменено' && appointmentForm.status !== 'Отменено');
+    if (collision) { Alert.alert('Время занято', 'У этого инструктора уже есть другая запись на выбранные дату и время.'); return; }
+    onAppointmentsChange(appointments.map(a => a.id === editingAppointment.id ? { ...a, date, time, studentId: student.id, studentName: student.fullName, status: appointmentForm.status } : a));
+    closeAppointment();
+  };
+
   return <ScrollView style={s.screen} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
-    <Text style={s.heading}>Инструкторы</Text><Text style={s.sub}>Добавляйте инструкторов и указывайте закреплённый автомобиль.</Text>
-    <View style={s.card}><Text style={s.section}>{editingId?'Редактирование инструктора':'Новый инструктор'}</Text>
+    <Text style={s.heading}>Инструкторы</Text>
+    <Text style={s.sub}>Карточки инструкторов и управление их записями на занятия.</Text>
+    <View style={s.card}>
+      <Text style={s.section}>{editingId ? 'Редактирование инструктора' : 'Новый инструктор'}</Text>
       <Text style={s.label}>ФИО инструктора</Text><TextInput value={name} onChangeText={setName} placeholder="Иванов Иван Иванович" style={s.input}/>
       <Text style={s.label}>Телефон</Text><TextInput value={phone} onChangeText={setPhone} placeholder="+7 ..." keyboardType="phone-pad" style={s.input}/>
       <Text style={s.label}>Автомобиль</Text><TextInput value={car} onChangeText={setCar} placeholder="Марка и модель" style={s.input}/>
       <Text style={s.label}>Государственный номер</Text><TextInput value={plate} onChangeText={setPlate} placeholder="А000АА 00" style={s.input}/>
       <Text style={s.label}>Описание автомобиля</Text><TextInput value={description} onChangeText={setDescription} placeholder="Цвет, коробка передач и другое" style={s.input}/>
-      <TouchableOpacity style={s.add} onPress={add}><Text style={s.addText}>{editingId?'Сохранить изменения':'Добавить инструктора'}</Text></TouchableOpacity>{editingId&&<TouchableOpacity style={s.cancel} onPress={reset}><Text style={s.cancelText}>Отмена</Text></TouchableOpacity>}
+      <TouchableOpacity style={s.add} onPress={add}><Text style={s.addText}>{editingId ? 'Сохранить изменения' : 'Добавить инструктора'}</Text></TouchableOpacity>
+      {editingId && <TouchableOpacity style={s.cancel} onPress={reset}><Text style={s.cancelText}>Отмена</Text></TouchableOpacity>}
     </View>
-    <View style={s.card}><Text style={s.section}>Список инструкторов ({instructors.length})</Text>{instructors.length===0?<Text style={s.empty}>Пока инструкторов нет. Добавьте первого выше.</Text>:instructors.map(item=><View key={item.id} style={s.person}><Text style={s.name}>{item.fullName}</Text>{!!item.phone&&<Text style={s.detail}>Телефон: {item.phone}</Text>}{!!item.car&&<Text style={s.detail}>Автомобиль: {item.car}</Text>}{!!item.plate&&<Text style={s.detail}>Госномер: {item.plate}</Text>}{!!item.description&&<Text style={s.detail}>{item.description}</Text>}<View style={s.actions}><TouchableOpacity onPress={()=>edit(item)}><Text style={s.edit}>Изменить</Text></TouchableOpacity><TouchableOpacity onPress={()=>remove(item)}><Text style={s.delete}>Удалить</Text></TouchableOpacity></View></View>)}</View>
+
+    <View style={s.card}>
+      <Text style={s.section}>Список инструкторов ({instructors.length})</Text>
+      {instructors.length === 0 ? <Text style={s.empty}>Пока инструкторов нет. Добавьте первого выше.</Text> : instructors.map(item => {
+        const linkedAppointments = appointments.filter(a => a.instructorId === item.id).sort((a,b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`));
+        return <View key={item.id} style={s.person}>
+          <Text style={s.name}>{item.fullName}</Text>
+          {!!item.phone && <Text style={s.detail}>Телефон: {item.phone}</Text>}
+          {!!item.car && <Text style={s.detail}>Автомобиль: {item.car}</Text>}
+          {!!item.plate && <Text style={s.detail}>Госномер: {item.plate}</Text>}
+          {!!item.description && <Text style={s.detail}>{item.description}</Text>}
+          <View style={s.actions}><TouchableOpacity onPress={() => edit(item)}><Text style={s.edit}>Изменить</Text></TouchableOpacity><TouchableOpacity onPress={() => remove(item)}><Text style={s.delete}>Удалить</Text></TouchableOpacity></View>
+          <View style={s.bookingSection}>
+            <Text style={s.bookingHeading}>Записи ({linkedAppointments.length})</Text>
+            {linkedAppointments.length === 0 ? <Text style={s.emptySmall}>Записей пока нет.</Text> : linkedAppointments.map(a => <View key={a.id} style={s.bookingRow}>
+              <View style={s.bookingInfo}><Text style={s.bookingName}>{a.studentName}</Text><Text style={s.detail}>{a.date.split('-').reverse().join('.')} · {a.time} · {a.duration} ч</Text><Text style={[s.status, a.status === 'Отменено' && s.statusCancelled, a.status === 'Проведено' && s.statusDone]}>{a.status}</Text></View>
+              <TouchableOpacity style={s.editBooking} onPress={() => openAppointment(a)}><Text style={s.editBookingText}>Изменить</Text></TouchableOpacity>
+            </View>)}
+          </View>
+        </View>;
+      })}
+    </View>
+
+    <Modal visible={!!editingAppointment} transparent animationType="slide" onRequestClose={closeAppointment}>
+      <View style={s.overlay}><View style={s.modal}>
+        <View style={s.modalHead}><Text style={s.modalTitle}>Изменить запись</Text><TouchableOpacity onPress={closeAppointment}><Text style={s.close}>✕</Text></TouchableOpacity></View>
+        <Text style={s.label}>Дата (ГГГГ-ММ-ДД)</Text><TextInput value={appointmentForm.date} onChangeText={v => setAppointmentForm(x => ({ ...x, date: v }))} style={s.input} placeholder="2026-12-18"/>
+        <Text style={s.label}>Время (ЧЧ:ММ)</Text><TextInput value={appointmentForm.time} onChangeText={v => setAppointmentForm(x => ({ ...x, time: v }))} style={s.input} placeholder="09:00" keyboardType="numbers-and-punctuation"/>
+        <Text style={s.label}>Ученик</Text>
+        <ScrollView style={s.studentPicker} nestedScrollEnabled>{activeStudents.map(student => <TouchableOpacity key={student.id} onPress={() => setAppointmentForm(x => ({ ...x, studentId: student.id }))} style={[s.studentOption, appointmentForm.studentId === student.id && s.studentOptionActive]}><Text style={s.studentOptionText}>{student.fullName}</Text>{appointmentForm.studentId === student.id && <Text style={s.check}>✓</Text>}</TouchableOpacity>)}</ScrollView>
+        <Text style={s.label}>Статус занятия</Text><View style={s.statusChoices}>{(['Запланировано', 'Проведено', 'Отменено'] as Appointment['status'][]).map(status => <TouchableOpacity key={status} onPress={() => setAppointmentForm(x => ({ ...x, status }))} style={[s.statusChoice, appointmentForm.status === status && s.statusChoiceActive]}><Text style={s.statusChoiceText}>{status}</Text></TouchableOpacity>)}</View>
+        <TouchableOpacity style={s.add} onPress={saveAppointment}><Text style={s.addText}>Сохранить запись</Text></TouchableOpacity>
+        <TouchableOpacity style={s.cancel} onPress={closeAppointment}><Text style={s.cancelText}>Отмена</Text></TouchableOpacity>
+      </View></View>
+    </Modal>
   </ScrollView>;
 }
-const s=StyleSheet.create({screen:{flex:1,backgroundColor:'#f1f5f9'},content:{padding:16,paddingBottom:28},heading:{fontSize:24,fontWeight:'800',color:'#172554'},sub:{color:'#64748b',marginTop:5,marginBottom:14,lineHeight:20},card:{backgroundColor:'#fff',borderRadius:14,padding:15,marginBottom:14},section:{fontSize:18,fontWeight:'800',color:'#172554',marginBottom:12},label:{color:'#334155',fontWeight:'700',marginTop:9,marginBottom:5},input:{borderWidth:1,borderColor:'#cbd5e1',borderRadius:9,paddingHorizontal:11,paddingVertical:10,color:'#0f172a',backgroundColor:'#fff'},add:{backgroundColor:'#1d4ed8',padding:14,borderRadius:10,alignItems:'center',marginTop:15},addText:{color:'#fff',fontWeight:'800'},empty:{color:'#64748b',lineHeight:21},person:{borderTopWidth:1,borderTopColor:'#e2e8f0',paddingTop:12,marginTop:12},name:{fontSize:16,fontWeight:'800',color:'#172554'},detail:{color:'#475569',marginTop:4},delete:{color:'#dc2626',fontWeight:'700',marginTop:10},edit:{color:'#1d4ed8',fontWeight:'700',marginTop:10,marginRight:22},actions:{flexDirection:'row'},cancel:{padding:12,alignItems:'center',marginTop:6},cancelText:{color:'#475569',fontWeight:'700'}});
+
+const s = StyleSheet.create({
+  screen:{flex:1,backgroundColor:'#f1f5f9'},content:{padding:16,paddingBottom:28},heading:{fontSize:24,fontWeight:'800',color:'#172554'},sub:{color:'#64748b',marginTop:5,marginBottom:14,lineHeight:20},card:{backgroundColor:'#fff',borderRadius:14,padding:15,marginBottom:14},section:{fontSize:18,fontWeight:'800',color:'#172554',marginBottom:12},label:{color:'#334155',fontWeight:'700',marginTop:9,marginBottom:5},input:{borderWidth:1,borderColor:'#cbd5e1',borderRadius:9,paddingHorizontal:11,paddingVertical:10,color:'#0f172a',backgroundColor:'#fff'},add:{backgroundColor:'#1d4ed8',padding:14,borderRadius:10,alignItems:'center',marginTop:15},addText:{color:'#fff',fontWeight:'800'},empty:{color:'#64748b',lineHeight:21},person:{borderTopWidth:1,borderTopColor:'#e2e8f0',paddingTop:12,marginTop:12},name:{fontSize:16,fontWeight:'800',color:'#172554'},detail:{color:'#475569',marginTop:4,fontSize:12},delete:{color:'#dc2626',fontWeight:'700',marginTop:10},edit:{color:'#1d4ed8',fontWeight:'700',marginTop:10,marginRight:22},actions:{flexDirection:'row'},cancel:{padding:12,alignItems:'center',marginTop:6},cancelText:{color:'#475569',fontWeight:'700'},bookingSection:{marginTop:14,paddingTop:12,borderTopWidth:1,borderTopColor:'#e2e8f0'},bookingHeading:{fontSize:15,fontWeight:'800',color:'#172554',marginBottom:8},emptySmall:{color:'#94a3b8',fontSize:12},bookingRow:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingVertical:9,borderTopWidth:1,borderTopColor:'#f1f5f9'},bookingInfo:{flex:1},bookingName:{fontWeight:'800',color:'#1e293b'},status:{fontSize:11,color:'#2563eb',marginTop:3},statusCancelled:{color:'#dc2626'},statusDone:{color:'#15803d'},editBooking:{paddingVertical:8,paddingHorizontal:11,backgroundColor:'#eff6ff',borderRadius:8,marginLeft:8},editBookingText:{color:'#1d4ed8',fontWeight:'800',fontSize:12},overlay:{flex:1,backgroundColor:'rgba(15,23,42,0.55)',justifyContent:'center',padding:15},modal:{backgroundColor:'#fff',borderRadius:18,padding:17,maxHeight:'90%'},modalHead:{flexDirection:'row',alignItems:'center',justifyContent:'space-between'},modalTitle:{fontSize:20,fontWeight:'800',color:'#172554',flex:1},close:{fontSize:22,color:'#64748b',padding:5},studentPicker:{maxHeight:155,borderWidth:1,borderColor:'#e2e8f0',borderRadius:10},studentOption:{padding:11,borderBottomWidth:1,borderBottomColor:'#e2e8f0',flexDirection:'row',justifyContent:'space-between'},studentOptionActive:{backgroundColor:'#dbeafe'},studentOptionText:{color:'#334155',fontWeight:'600'},check:{color:'#1d4ed8',fontWeight:'900'},statusChoices:{gap:7},statusChoice:{padding:10,borderWidth:1,borderColor:'#cbd5e1',borderRadius:8},statusChoiceActive:{backgroundColor:'#dbeafe',borderColor:'#2563eb'},statusChoiceText:{color:'#334155',fontWeight:'700'}
+});

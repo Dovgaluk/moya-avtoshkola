@@ -4,15 +4,21 @@ export type Student = {
   category: string; comment: string; instructorId?: string; methodistId?: string;
 };
 export type Expense = { id: string; date: string; category: string; amount: number; note: string };
-export type Payment = { id: string; date: string; studentName: string; amount: number; note: string };
+export type Payment = { id: string; date: string; studentName: string; amount: number; note: string; studentId?: string };
 export type Instructor = { id: string; fullName: string; phone: string; car: string; plate: string; description: string };
+export type Methodist = { id: string; fullName: string; phone: string; address: string; room: string; description: string; photoUri?: string };
+export type Vehicle = { id: string; name: string; plate: string; instructorId?: string; mileage: number; nextServiceMileage: number; serviceDate: string; notes: string };
+export type SchoolRecord = { id: string; kind: 'Документ' | 'Экзамен'; title: string; studentId?: string; date: string; status: string; note: string };
+export type ChatMessage = { id: string; chatId: string; sender: string; text: string; date: string; imageUri?: string };
 export type WorkSlot = { id: string; instructorId: string; date: string; time: string };
 export type Appointment = {
   id: string; date: string; time: string; duration: number; studentId: string;
   studentName: string; status: 'Запланировано' | 'Проведено' | 'Отменено'; note: string;
   instructorId?: string;
 };
+export type DailyCash = { date: string; openingBalance: number };
 export type AppData = {
   students: Student[]; expenses: Expense[]; payments: Payment[]; appointments: Appointment[];
-  instructors?: Instructor[]; workSlots?: WorkSlot[];
+  instructors?: Instructor[]; workSlots?: WorkSlot[]; methodists?: Methodist[];
+  vehicles?: Vehicle[]; records?: SchoolRecord[]; messages?: ChatMessage[]; dailyCash?: DailyCash[];
 };

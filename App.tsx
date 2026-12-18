@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
-import { SafeAreaView, View, Text, TouchableOpacity, ScrollView, StyleSheet, StatusBar } from 'react-native';
-import { StatusBar as ExpoStatusBar } from 'expo-status-bar';
+import React,{useEffect,useState} from 'react';
+import {SafeAreaView,View,Text,TouchableOpacity,ScrollView,StyleSheet,StatusBar,Modal,Pressable} from 'react-native';
+import {StatusBar as ExpoStatusBar} from 'expo-status-bar';
 import HomeScreen from './Src/Screens/HomeScreen';
 import StudentsScreen from './Src/Screens/StudentsScreen';
 import BasicScreen from './Src/Screens/BasicScreen';
@@ -8,43 +8,25 @@ import FinanceScreen from './Src/Screens/FinanceScreen';
 import ReportsScreen from './Src/Screens/ReportsScreen';
 import CalendarScreen from './Src/Screens/CalendarScreen';
 import InstructorsScreen from './Src/Screens/InstructorsScreen';
-import { loadLocal, saveLocal } from './Src/Lib/storage';
-import { AppData, Student, Payment, Expense, Appointment, Instructor, WorkSlot } from './Src/types';
-
-const initial: AppData = { students: [], expenses: [], payments: [], appointments: [], instructors: [], workSlots: [] };
-const tabs = [['Главная','home'],['Ученики','students'],['Касса','cash'],['Расходы','expenses'],['Отчёты','reports'],['Календарь','calendar'],['Инструкторы','instructors']] as const;
-
-export default function App() {
-  const [tab,setTab]=useState('home');
-  const [data,setData]=useState<AppData>(initial);
-  const [storageReady,setStorageReady]=useState(false);
-  useEffect(()=>{let mounted=true;loadLocal(initial).then(saved=>{if(mounted){setData({...initial,...saved,appointments:saved.appointments||[],instructors:saved.instructors||[],workSlots:saved.workSlots||[]});setStorageReady(true);}}).catch(()=>{if(mounted)setStorageReady(true);});return()=>{mounted=false;};},[]);
-  useEffect(()=>{if(storageReady)saveLocal(data).catch(error=>console.warn('Не удалось сохранить данные:',error));},[data,storageReady]);
-  const updateStudents=(students:Student[])=>setData(c=>({...c,students}));
-  const updateAppointments=(appointments:Appointment[])=>setData(c=>({...c,appointments}));
-  const title=tabs.find(x=>x[1]===tab)?.[0]||'Моя автошкола';
-  return <SafeAreaView style={styles.safe}>
-    <ExpoStatusBar style="dark"/>
-    <View style={styles.header}><Text style={styles.brand}>МОЯ АВТОШКОЛА</Text><Text style={styles.headerTitle}>{title}</Text></View>
-    <View style={styles.content}>
-      {tab==='home'?<HomeScreen data={data}/>:tab==='students'?<StudentsScreen students={data.students} onStudentsChange={updateStudents}/>:tab==='reports'?<ReportsScreen payments={data.payments} expenses={data.expenses}/>:tab==='calendar'?<CalendarScreen students={data.students} appointments={data.appointments||[]} onAppointmentsChange={updateAppointments} instructors={data.instructors||[]} workSlots={data.workSlots||[]} onWorkSlotsChange={(workSlots:WorkSlot[])=>setData(c=>({...c,workSlots}))}/>:tab==='instructors'?<InstructorsScreen instructors={data.instructors||[]} onChange={(instructors:Instructor[])=>setData(c=>({...c,instructors}))}/>:tab==='cash'||tab==='expenses'?<FinanceScreen mode={tab} payments={data.payments} expenses={data.expenses} onPaymentsChange={(payments:Payment[])=>setData(c=>({...c,payments}))} onExpensesChange={(expenses:Expense[])=>setData(c=>({...c,expenses}))}/>:<BasicScreen title={title} description="Этот раздел будет добавлен следующим этапом."/>}
-    </View>
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.nav} contentContainerStyle={styles.navInner}>
-      {tabs.map(([label,id])=><TouchableOpacity key={id} onPress={()=>setTab(id)} style={[styles.navItem,tab===id&&styles.active]}><Text style={[styles.navText,tab===id&&styles.activeText]}>{label}</Text></TouchableOpacity>)}
-    </ScrollView>
-  </SafeAreaView>;
+import {loadLocal,saveLocal} from './Src/Lib/storage';
+import {AppData,Student,Payment,Expense,Appointment,Instructor,WorkSlot} from './Src/types';
+const initial:AppData={students:[],expenses:[],payments:[],appointments:[],instructors:[],workSlots:[]};
+const menu=[{group:'АВТОШКОЛА',items:[['Инструкторы','instructors','Управление инструкторами и записями'],['Календарь','calendar','Рабочее время и запись учеников'],['Ученики','students','Карточки и обучение']]},{group:'ФИНАНСЫ',items:[['Касса','cash','Поступления и оплаты'],['Расходы','expenses','Учёт расходов']]},{group:'АНАЛИТИКА',items:[['Отчёты','reports','Сводные показатели автошколы']]}] as const;
+export default function App(){
+ const [tab,setTab]=useState('home'),[data,setData]=useState<AppData>(initial),[ready,setReady]=useState(false),[drawer,setDrawer]=useState(false);
+ useEffect(()=>{let mounted=true;loadLocal(initial).then(saved=>{if(mounted){setData({...initial,...saved,appointments:saved.appointments||[],instructors:saved.instructors||[],workSlots:saved.workSlots||[]});setReady(true)}}).catch(()=>{if(mounted)setReady(true)});return()=>{mounted=false}},[]);
+ useEffect(()=>{if(ready)saveLocal(data).catch(e=>console.warn('Не удалось сохранить данные:',e))},[data,ready]);
+ const updateStudents=(students:Student[])=>setData(c=>({...c,students}));
+ const updateAppointments=(appointments:Appointment[])=>setData(c=>({...c,appointments}));
+ const title=([...menu.flatMap(g=>g.items),['Главная','home',''] ] as readonly (readonly string[])[]).find(x=>x[1]===tab)?.[0]||'Моя автошкола';
+ const go=(id:string)=>{setTab(id);setDrawer(false)};
+ return <SafeAreaView style={styles.safe}><ExpoStatusBar style="dark"/>
+ <View style={styles.header}><View style={{flex:1}}><Text style={styles.brand}>МОЯ АВТОШКОЛА</Text><Text style={styles.headerTitle}>{title}</Text></View><TouchableOpacity onPress={()=>setDrawer(true)} style={styles.gear}><Text style={styles.gearText}>⚙</Text></TouchableOpacity></View>
+ <View style={styles.content}>
+ {tab==='home'?<HomeScreen data={data}/>:tab==='students'?<StudentsScreen students={data.students} instructors={data.instructors||[]} onStudentsChange={updateStudents}/>:tab==='reports'?<ReportsScreen payments={data.payments} expenses={data.expenses}/>:tab==='calendar'?<CalendarScreen students={data.students} appointments={data.appointments||[]} onAppointmentsChange={updateAppointments} instructors={data.instructors||[]} workSlots={data.workSlots||[]} onWorkSlotsChange={(workSlots:WorkSlot[])=>setData(c=>({...c,workSlots}))}/>:tab==='instructors'?<InstructorsScreen instructors={data.instructors||[]} onChange={(instructors:Instructor[])=>setData(c=>({...c,instructors}))} appointments={data.appointments||[]} onAppointmentsChange={updateAppointments} students={data.students} workSlots={data.workSlots||[]} onWorkSlotsChange={(workSlots:WorkSlot[])=>setData(c=>({...c,workSlots}))}/>:tab==='cash'||tab==='expenses'?<FinanceScreen mode={tab} payments={data.payments} expenses={data.expenses} onPaymentsChange={(payments:Payment[])=>setData(c=>({...c,payments}))} onExpensesChange={(expenses:Expense[])=>setData(c=>({...c,expenses}))}/>:<BasicScreen title={title} description="Этот раздел будет добавлен следующим этапом."/>}
+ </View>
+ <View style={styles.bottom}>{[['Главная','home','⌂'],['Ученики','students','♙'],['Календарь','calendar','▦']].map(([label,id,ico])=><TouchableOpacity key={id} onPress={()=>go(id)} style={styles.bottomItem}><Text style={[styles.bottomIcon,tab===id&&styles.selected]}>{ico}</Text><Text style={[styles.bottomText,tab===id&&styles.selected]}>{label}</Text></TouchableOpacity>)}</View>
+ <Modal visible={drawer} transparent animationType="fade" onRequestClose={()=>setDrawer(false)}><View style={styles.overlay}><Pressable style={styles.scrim} onPress={()=>setDrawer(false)}/><View style={styles.drawer}><View style={styles.drawerHead}><Text style={styles.drawerBrand}>МОЯ АВТОШКОЛА</Text><TouchableOpacity onPress={()=>setDrawer(false)}><Text style={styles.close}>✕</Text></TouchableOpacity></View><ScrollView showsVerticalScrollIndicator={false}>{menu.map(group=><View key={group.group} style={styles.group}><Text style={styles.groupTitle}>{group.group}</Text>{group.items.map(([label,id,desc])=><TouchableOpacity key={id} onPress={()=>go(id)} style={[styles.menuItem,tab===id&&styles.menuActive]}><View style={{flex:1}}><Text style={[styles.menuLabel,tab===id&&styles.selected]}>{label}</Text><Text style={styles.menuDesc}>{desc}</Text></View><Text style={styles.chevron}>›</Text></TouchableOpacity>)}</View>)}</ScrollView></View></View></Modal>
+ </SafeAreaView>
 }
-
-const styles=StyleSheet.create({
-  safe:{flex:1,backgroundColor:'#f1f5f9',paddingTop:StatusBar.currentHeight||0,paddingBottom:26},
-  header:{paddingHorizontal:18,paddingTop:12,paddingBottom:10,backgroundColor:'#fff'},
-  brand:{fontSize:11,fontWeight:'800',letterSpacing:1.5,color:'#64748b'},
-  headerTitle:{fontSize:20,fontWeight:'800',color:'#172554',marginTop:4},
-  content:{flex:1},
-  nav:{maxHeight:64,flexGrow:0,backgroundColor:'#fff',borderTopWidth:1,borderTopColor:'#e2e8f0',marginBottom:3},
-  navInner:{alignItems:'center',paddingHorizontal:8,gap:4},
-  navItem:{paddingVertical:12,paddingHorizontal:13,borderRadius:10},
-  active:{backgroundColor:'#dbeafe'},
-  navText:{fontSize:12,color:'#475569',fontWeight:'600'},
-  activeText:{color:'#1d4ed8'}
-});
+const styles=StyleSheet.create({safe:{flex:1,backgroundColor:'#f1f5f9',paddingTop:StatusBar.currentHeight||0},header:{paddingHorizontal:17,paddingVertical:10,backgroundColor:'#fff',flexDirection:'row',alignItems:'center',borderBottomWidth:1,borderColor:'#e2e8f0'},brand:{fontSize:10,fontWeight:'900',letterSpacing:1.5,color:'#0f766e'},headerTitle:{fontSize:20,fontWeight:'800',color:'#172554',marginTop:3},gear:{width:42,height:42,borderRadius:12,backgroundColor:'#ecfeff',alignItems:'center',justifyContent:'center'},gearText:{fontSize:24,color:'#0f766e'},content:{flex:1},bottom:{height:62,backgroundColor:'#fff',borderTopWidth:1,borderColor:'#e2e8f0',flexDirection:'row',justifyContent:'space-around',alignItems:'center'},bottomItem:{alignItems:'center',minWidth:80},bottomIcon:{fontSize:20,color:'#64748b'},bottomText:{fontSize:11,color:'#64748b',fontWeight:'700'},selected:{color:'#0f766e'},overlay:{flex:1,flexDirection:'row',backgroundColor:'rgba(15,23,42,0.42)'},scrim:{flex:1},drawer:{width:'82%',maxWidth:340,backgroundColor:'#0f172a',paddingTop:StatusBar.currentHeight||18,paddingHorizontal:17,paddingBottom:20},drawerHead:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingVertical:19,borderBottomWidth:1,borderColor:'#334155'},drawerBrand:{color:'#5eead4',fontWeight:'900',letterSpacing:1.1,fontSize:13},close:{fontSize:23,color:'#cbd5e1',padding:5},group:{marginTop:23},groupTitle:{color:'#5eead4',fontSize:11,fontWeight:'900',letterSpacing:1.2,marginBottom:9},menuItem:{flexDirection:'row',alignItems:'center',padding:12,borderRadius:11,marginBottom:5},menuActive:{backgroundColor:'#134e4a'},menuLabel:{color:'#f8fafc',fontWeight:'800',fontSize:15},menuDesc:{color:'#94a3b8',fontSize:11,marginTop:3},chevron:{fontSize:25,color:'#64748b',marginLeft:8}});

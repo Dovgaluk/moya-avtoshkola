@@ -31,6 +31,7 @@ export default function StudentsScreen({ students, onStudentsChange }: Props) {
   const [query, setQuery] = useState('');
   const [showArchived, setShowArchived] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(emptyForm);
 
   useEffect(() => {
@@ -59,10 +60,12 @@ export default function StudentsScreen({ students, onStudentsChange }: Props) {
   const startAdd = () => {
     setEditingId(null);
     setForm(emptyForm);
+     setShowForm(true);
   };
 
   const startEdit = (student: Student) => {
     setEditingId(student.id);
+     setShowForm(true);
     setForm({
       fullName: student.fullName,
       phone: student.phone,
@@ -151,7 +154,7 @@ export default function StudentsScreen({ students, onStudentsChange }: Props) {
       </View>
 
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.list}>
-        {(editingId !== null || form.fullName !== '' || form.phone !== '') && (
+        {(showForm) && (
           <View style={styles.formCard}>
             <Text style={styles.formTitle}>{editingId ? 'Редактировать ученика' : 'Новый ученик'}</Text>
             <TextInput style={styles.input} placeholder="ФИО полностью *" value={form.fullName} onChangeText={(v) => setField('fullName', v)} />

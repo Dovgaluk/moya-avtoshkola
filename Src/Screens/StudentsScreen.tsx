@@ -8,11 +8,12 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { Student } from '../types';
+import { Instructor, Student } from '../types';
 
 type Props = {
   students: Student[];
   onStudentsChange?: (students: Student[]) => void;
+  instructors?: Instructor[];
 };
 
 const emptyForm = {
@@ -24,9 +25,10 @@ const emptyForm = {
   paid: '0',
   category: 'B',
   comment: '',
+  instructorId: '',
 };
 
-export default function StudentsScreen({ students, onStudentsChange }: Props) {
+export default function StudentsScreen({ students, onStudentsChange, instructors = [] }: Props) {
   const [items, setItems] = useState<Student[]>(students);
   const [query, setQuery] = useState('');
   const [showArchived, setShowArchived] = useState(false);
@@ -74,6 +76,7 @@ export default function StudentsScreen({ students, onStudentsChange }: Props) {
       paid: String(student.paid),
       category: student.category || 'B',
       comment: student.comment || '',
+      instructorId: student.instructorId || '',
     });
     setShowForm(true);
   };
@@ -93,7 +96,7 @@ export default function StudentsScreen({ students, onStudentsChange }: Props) {
     if (editingId) {
       updateItems(items.map((student) =>
         student.id === editingId
-          ? { ...student, fullName, phone: form.phone.trim(), packageLessons, drivenHours, price, paid, category: form.category.trim(), comment: form.comment.trim() }
+          ? { ...student, fullName, phone: form.phone.trim(), packageLessons, drivenHours, price, paid, category: form.category.trim(), comment: form.comment.trim(), instructorId: form.instructorId || undefined }
           : student
       ));
     } else {
@@ -108,6 +111,7 @@ export default function StudentsScreen({ students, onStudentsChange }: Props) {
         price,
         category: form.category.trim() || 'B',
         comment: form.comment.trim(),
+        instructorId: form.instructorId || undefined,
       };
       updateItems([newStudent, ...items]);
     }
@@ -168,6 +172,11 @@ export default function StudentsScreen({ students, onStudentsChange }: Props) {
               <TextInput style={[styles.input, styles.half]} placeholder="Стоимость, ₽" value={form.price} onChangeText={(v) => setField('price', v)} keyboardType="numeric" />
               <TextInput style={[styles.input, styles.half]} placeholder="Оплачено, ₽" value={form.paid} onChangeText={(v) => setField('paid', v)} keyboardType="numeric" />
             </View>
+            <Text style={styles.assignmentLabel}>Инструктор</Text>
+            <View style={styles.assignmentRow}>
+              <TouchableOpacity style={[styles.assignmentChip, !form.instructorId && styles.assignmentChipActive]} onPress={() => setField('instructorId', '')}><Text style={styles.assignmentText}>Не назначен</Text></TouchableOpacity>
+              {instructors.map((instructor) => <TouchableOpacity key={instructor.id} style={[styles.assignmentChip, form.instructorId === instructor.id && styles.assignmentChipActive]} onPress={() => setField('instructorId', instructor.id)}><Text style={styles.assignmentText}>{instructor.fullName}</Text></TouchableOpacity>)}
+            </View>
             <TextInput style={styles.input} placeholder="Категория (например, B)" value={form.category} onChangeText={(v) => setField('category', v)} />
             <TextInput style={[styles.input, styles.comment]} placeholder="Комментарий" value={form.comment} onChangeText={(v) => setField('comment', v)} multiline />
             <View style={styles.toolbar}>
@@ -191,6 +200,7 @@ export default function StudentsScreen({ students, onStudentsChange }: Props) {
               <Text style={styles.muted}>{student.phone || 'Телефон не указан'} · Категория {student.category || '—'}</Text>
               <Text style={styles.remaining}>Осталось занятий: {remaining} из {student.packageLessons}</Text>
               <Text style={styles.muted}>Проведено часов: {student.drivenHours} · Долг: {debt.toLocaleString('ru-RU')} ₽</Text>
+              <Text style={styles.muted}>Инструктор: {instructors.find((x) => x.id === student.instructorId)?.fullName || 'Не назначен'}</Text>
               {!!student.comment && <Text style={styles.commentText}>{student.comment}</Text>}
               <View style={styles.toolbar}>
                 <TouchableOpacity style={styles.secondaryButton} onPress={() => startEdit(student)}>
@@ -236,4 +246,9 @@ const styles = StyleSheet.create({
   remaining: { color: '#166534', fontWeight: '700', marginTop: 9 },
   commentText: { color: '#475569', marginTop: 8 },
   empty: { color: '#64748b', textAlign: 'center', padding: 20 },
+  assignmentLabel: { color: '#334155', fontWeight: '700', marginTop: 4 },
+  assignmentRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
+  assignmentChip: { backgroundColor: '#e2e8f0', borderRadius: 9, paddingVertical: 8, paddingHorizontal: 10 },
+  assignmentChipActive: { backgroundColor: '#bfdbfe', borderWidth: 1, borderColor: '#2563eb' },
+  assignmentText: { color: '#1e293b', fontWeight: '600', fontSize: 12 },
 });

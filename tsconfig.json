@@ -2,5 +2,7 @@
   "extends": "expo/tsconfig.base",
   "compilerOptions": {
     "strict": true
-  }
+  },
+  "include": ["App.tsx", "Src/**/*.ts", "Src/**/*.tsx"],
+  "exclude": ["node_modules", "HomeScreen.tsx", "InstructorsScreen.tsx", "StudentsScreen.tsx", "types.ts"]
 }

@@ -28,11 +28,45 @@ export default function App(){
  const title=([...menu.flatMap(g=>g.items),['Главная','home',''],['Настройки','settings','']] as readonly (readonly string[])[]).find(x=>x[1]===tab)?.[0]||'Моя автошкола';
  const go=(id:string)=>{setTab(id);setDrawer(false)};
  return <SafeAreaView style={[styles.safe,{backgroundColor:palette.bg}]}><ExpoStatusBar style={dark?'light':'dark'}/>
- <View style={[styles.header,{backgroundColor:palette.header,borderColor:palette.border}]}><TouchableOpacity onPress={()=>setDrawer(true)} style={[styles.homeButton,{backgroundColor:palette.button}]}><Text style={[styles.homeIcon,{color:palette.brand}]}>⌂</Text></TouchableOpacity><View style={{flex:1}}><Text style={[styles.brand,{color:palette.brand}]}>МОЯ АВТОШКОЛА</Text><Text style={[styles.headerTitle,{color:palette.title}]}>{title}</Text></View></View>
+ <View style={[styles.header,{backgroundColor:palette.header,borderColor:palette.border}]}>
+   <TouchableOpacity accessibilityRole="button" accessibilityLabel="Открыть меню" onPress={()=>setDrawer(true)} style={[styles.menuButton,{backgroundColor:palette.button}]}><Text style={[styles.menuGlyph,{color:palette.brand}]}>☰</Text></TouchableOpacity>
+   <View style={{flex:1}}><Text style={[styles.brand,{color:palette.brand}]}>МОЯ АВТОШКОЛА</Text><Text style={[styles.headerTitle,{color:palette.title}]}>{title}</Text></View>
+   <View style={[styles.headerMark,{backgroundColor:dark?'#30251c':'#fff1e8'}]}><Text style={{fontSize:18}}>🚘</Text></View>
+ </View>
  <View style={styles.content}>
  {tab==='settings'?<SettingsScreen theme={theme} onThemeChange={changeTheme}/>:tab==='home'?<HomeScreen data={data} theme={theme}/>:tab==='students'?<StudentsScreen students={data.students} instructors={data.instructors||[]} onStudentsChange={updateStudents} theme={theme}/>:tab==='reports'?<ReportsScreen payments={data.payments} expenses={data.expenses} appointments={data.appointments||[]} instructors={data.instructors||[]} dailyCash={data.dailyCash||[]} theme={theme}/>:tab==='calendar'?<CalendarScreen students={data.students} appointments={data.appointments||[]} onAppointmentsChange={updateAppointments} instructors={data.instructors||[]} workSlots={data.workSlots||[]} onWorkSlotsChange={(workSlots:WorkSlot[])=>setData(c=>({...c,workSlots}))} theme={theme}/>:tab==='instructors'?<InstructorsScreen instructors={data.instructors||[]} onChange={(instructors:Instructor[])=>setData(c=>({...c,instructors}))} students={data.students} appointments={data.appointments||[]} onAppointmentsChange={updateAppointments} theme={theme}/>:tab==='methodists'||tab==='vehicles'||tab==='records'||tab==='chats'||tab==='opening'||tab==='lesson-report'||tab==='backup'?<ManagementScreen mode={tab} data={data} onChange={(next:AppData)=>setData(next)} theme={theme}/>:tab==='cash'||tab==='expenses'?<FinanceScreen mode={tab} payments={data.payments} expenses={data.expenses} students={data.students} onStudentsChange={updateStudents} onPaymentsChange={(payments:Payment[])=>setData(c=>({...c,payments}))} onExpensesChange={(expenses:Expense[])=>setData(c=>({...c,expenses}))} theme={theme}/>:<BasicScreen title={title} description="Этот раздел будет добавлен следующим этапом." theme={theme}/>}
+ </View>
+ <View style={[styles.bottomBar,{backgroundColor:palette.header,borderColor:palette.border}]}>
+   {([['home','⌂','Главная'],['students','♙','Ученики'],['calendar','▦','Календарь']] as [string,string,string][]).map(([id,glyph,label])=><TouchableOpacity key={id} onPress={()=>go(id)} style={styles.bottomItem}><Text style={[styles.bottomGlyph,{color:tab===id?palette.accent:(dark?'#8b929e':'#64748b')}]}>{glyph}</Text><Text style={[styles.bottomLabel,{color:tab===id?palette.accent:(dark?'#a1a1aa':'#64748b')}]}>{label}</Text><View style={[styles.bottomDot,{backgroundColor:tab===id?palette.accent:'transparent'}]}/></TouchableOpacity>)}
+   <TouchableOpacity onPress={()=>setDrawer(true)} style={styles.bottomItem}><Text style={[styles.bottomGlyph,{color:dark?'#a1a1aa':'#64748b'}]}>☷</Text><Text style={[styles.bottomLabel,{color:dark?'#a1a1aa':'#64748b'}]}>Ещё</Text><View style={styles.bottomDot}/></TouchableOpacity>
  </View>
  <Modal visible={drawer} transparent animationType="fade" onRequestClose={()=>setDrawer(false)}><View style={styles.overlay}><View style={[styles.drawer,{backgroundColor:palette.drawer}]}><View style={[styles.drawerHead,{borderColor:'#343943'}]}><Text style={[styles.drawerBrand,{color:palette.brand}]}>МОЯ АВТОШКОЛА</Text><TouchableOpacity onPress={()=>setDrawer(false)}><Text style={styles.close}>✕</Text></TouchableOpacity></View><ScrollView showsVerticalScrollIndicator={false}><View style={styles.group}><TouchableOpacity onPress={()=>go('home')} style={[styles.menuItem,tab==='home'&&{backgroundColor:palette.active}]}><View style={{flex:1}}><Text style={[styles.menuLabel,{color:palette.title}]}>Главный экран</Text><Text style={styles.menuDesc}>Сводка автошколы</Text></View><Text style={styles.chevron}>›</Text></TouchableOpacity></View>{menu.map(group=><View key={group.group} style={styles.group}><Text style={[styles.groupTitle,{color:palette.brand}]}>{group.group}</Text>{group.items.map(([label,id,desc])=><TouchableOpacity key={id} onPress={()=>go(id)} style={[styles.menuItem,tab===id&&{backgroundColor:palette.active}]}><View style={{flex:1}}><Text style={[styles.menuLabel,{color:palette.title}]}>{label}</Text><Text style={styles.menuDesc}>{desc}</Text></View><Text style={styles.chevron}>›</Text></TouchableOpacity>)}</View>)}<View style={styles.group}><TouchableOpacity onPress={()=>go('settings')} style={[styles.menuItem,tab==='settings'&&{backgroundColor:palette.active}]}><View style={{flex:1}}><Text style={[styles.menuLabel,{color:palette.title}]}>⚙ Настройки</Text><Text style={styles.menuDesc}>Настройки приложения</Text></View><Text style={styles.chevron}>›</Text></TouchableOpacity></View></ScrollView></View><Pressable style={styles.scrim} onPress={()=>setDrawer(false)}/></View></Modal>
  </SafeAreaView>
 }
-const styles=StyleSheet.create({safe:{flex:1,paddingTop:StatusBar.currentHeight||0},header:{paddingHorizontal:17,paddingVertical:10,flexDirection:'row',alignItems:'center',borderBottomWidth:1},brand:{fontSize:10,fontWeight:'900',letterSpacing:1.5},headerTitle:{fontSize:20,fontWeight:'800',marginTop:3},homeButton:{width:42,height:42,borderRadius:12,alignItems:'center',justifyContent:'center',marginRight:12},homeIcon:{fontSize:28,fontWeight:'800'},content:{flex:1},overlay:{flex:1,flexDirection:'row',backgroundColor:'rgba(0,0,0,0.48)'},drawer:{width:'82%',maxWidth:340,paddingTop:StatusBar.currentHeight||18,paddingHorizontal:17,paddingBottom:20},scrim:{flex:1},drawerHead:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingVertical:19,borderBottomWidth:1},drawerBrand:{fontWeight:'900',letterSpacing:1.1,fontSize:13},close:{fontSize:23,color:'#cbd5e1',padding:5},group:{marginTop:23},groupTitle:{fontSize:11,fontWeight:'900',letterSpacing:1.2,marginBottom:9},menuItem:{flexDirection:'row',alignItems:'center',padding:12,borderRadius:11,marginBottom:5},menuLabel:{fontWeight:'800',fontSize:15},menuDesc:{color:'#94a3b8',fontSize:11,marginTop:3},chevron:{fontSize:25,color:'#64748b',marginLeft:8}});
+const styles=StyleSheet.create({
+ safe:{flex:1},
+ header:{paddingHorizontal:18,paddingVertical:13,flexDirection:'row',alignItems:'center',borderBottomWidth:1},
+ brand:{fontSize:10,fontWeight:'900',letterSpacing:1.8},
+ headerTitle:{fontSize:21,fontWeight:'900',marginTop:3,letterSpacing:-.4},
+ menuButton:{width:43,height:43,borderRadius:14,alignItems:'center',justifyContent:'center',marginRight:13},
+ menuGlyph:{fontSize:22,fontWeight:'900'},
+ headerMark:{width:42,height:42,borderRadius:14,alignItems:'center',justifyContent:'center',marginLeft:10},
+ content:{flex:1},
+ bottomBar:{minHeight:66,borderTopWidth:1,flexDirection:'row',alignItems:'center',justifyContent:'space-around',paddingHorizontal:8,paddingBottom:5},
+ bottomItem:{flex:1,alignItems:'center',justifyContent:'center',paddingTop:7,minHeight:58},
+ bottomGlyph:{fontSize:22,fontWeight:'800',lineHeight:25},
+ bottomLabel:{fontSize:10,fontWeight:'800',marginTop:2},
+ bottomDot:{height:3,width:16,borderRadius:3,marginTop:3},
+ overlay:{flex:1,flexDirection:'row',backgroundColor:'rgba(0,0,0,0.58)'},
+ drawer:{width:'84%',maxWidth:350,paddingTop:StatusBar.currentHeight||18,paddingHorizontal:18,paddingBottom:20,borderTopRightRadius:22,borderBottomRightRadius:22},
+ scrim:{flex:1},
+ drawerHead:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingVertical:20,borderBottomWidth:1},
+ drawerBrand:{fontWeight:'900',letterSpacing:1.4,fontSize:13},
+ close:{fontSize:23,color:'#cbd5e1',padding:5},
+ group:{marginTop:22},
+ groupTitle:{fontSize:10,fontWeight:'900',letterSpacing:1.5,marginBottom:10},
+ menuItem:{flexDirection:'row',alignItems:'center',paddingVertical:13,paddingHorizontal:13,borderRadius:13,marginBottom:5},
+ menuLabel:{fontWeight:'800',fontSize:14},
+ menuDesc:{color:'#94a3b8',fontSize:11,marginTop:3},
+ chevron:{fontSize:25,color:'#64748b',marginLeft:8}
+});

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
+  Linking,
   ScrollView,
   StyleSheet,
   Text,
@@ -14,6 +15,37 @@ type Props = {
   students: Student[];
   onStudentsChange?: (students: Student[]) => void;
   instructors?: Instructor[];
+};
+
+const formatPhoneInput = (value: string) => {
+  let digits = value.replace(/\D/g, '');
+  if (digits.startsWith('7') || digits.startsWith('8')) digits = digits.slice(1);
+  digits = digits.slice(0, 10);
+  if (!digits) return '';
+  let result = '+7';
+  if (digits.length) result += ` (${digits.slice(0, 3)}`;
+  if (digits.length >= 3) result += ')';
+  if (digits.length > 3) result += ` ${digits.slice(3, 6)}`;
+  if (digits.length > 6) result += ` ${digits.slice(6, 8)}`;
+  if (digits.length > 8) result += ` ${digits.slice(8, 10)}`;
+  return result;
+};
+
+const phoneForDial = (value: string) => {
+  let digits = value.replace(/\D/g, '');
+  if (digits.length === 10) digits = `7${digits}`;
+  if (digits.length === 11 && digits[0] === '8') digits = `7${digits.slice(1)}`;
+  return digits;
+};
+
+const phoneForDisplay = (value: string) => {
+  const digits = value.replace(/\D/g, '');
+  if (!digits) return 'Телефон не указан';
+  if (digits.length === 11 && (digits[0] === '7' || digits[0] === '8')) {
+    return `+7 (${digits.slice(1, 4)}) ${digits.slice(4, 7)} ${digits.slice(7, 9)} ${digits.slice(9, 11)}`;
+  }
+  if (digits.length === 10) return `+7 (${digits.slice(0, 3)}) ${digits.slice(3, 6)} ${digits.slice(6, 8)} ${digits.slice(8, 10)}`;
+  return value;
 };
 
 const emptyForm = {
@@ -162,23 +194,29 @@ export default function StudentsScreen({ students, onStudentsChange, instructors
         {showForm && (
           <View style={styles.formCard}>
             <Text style={styles.formTitle}>{editingId ? 'Редактировать ученика' : 'Новый ученик'}</Text>
-            <TextInput style={styles.input} placeholder="ФИО полностью *" value={form.fullName} onChangeText={(v) => setField('fullName', v)} />
-            <TextInput style={styles.input} placeholder="Телефон" value={form.phone} onChangeText={(v) => setField('phone', v)} keyboardType="phone-pad" />
+            <Text style={styles.fieldLabel}>ФИО ученика *</Text>
+            <TextInput style={styles.input} placeholder="Фамилия Имя Отчество" value={form.fullName} onChangeText={(v) => setField('fullName', v)} />
+            <Text style={styles.fieldLabel}>Номер телефона</Text>
+            <TextInput style={styles.input} placeholder="+7 (___) ___ __ __" value={form.phone} onChangeText={(v) => setField('phone', formatPhoneInput(v))} keyboardType="phone-pad" maxLength={18} />
+            <Text style={styles.fieldLabel}>Обучение</Text>
             <View style={styles.twoColumns}>
-              <TextInput style={[styles.input, styles.half]} placeholder="Пакет занятий" value={form.packageLessons} onChangeText={(v) => setField('packageLessons', v)} keyboardType="numeric" />
+              <TextInput style={[styles.input, styles.half]} placeholder="Количество занятий" value={form.packageLessons} onChangeText={(v) => setField('packageLessons', v)} keyboardType="numeric" />
               <TextInput style={[styles.input, styles.half]} placeholder="Проведено часов" value={form.drivenHours} onChangeText={(v) => setField('drivenHours', v)} keyboardType="numeric" />
             </View>
+            <Text style={styles.fieldLabel}>Стоимость и оплата</Text>
             <View style={styles.twoColumns}>
               <TextInput style={[styles.input, styles.half]} placeholder="Стоимость, ₽" value={form.price} onChangeText={(v) => setField('price', v)} keyboardType="numeric" />
               <TextInput style={[styles.input, styles.half]} placeholder="Оплачено, ₽" value={form.paid} onChangeText={(v) => setField('paid', v)} keyboardType="numeric" />
             </View>
+            <Text style={styles.fieldLabel}>Категория водительских прав</Text>
+            <TextInput style={styles.input} placeholder="Например, B" value={form.category} onChangeText={(v) => setField('category', v)} />
             <Text style={styles.assignmentLabel}>Инструктор</Text>
             <View style={styles.assignmentRow}>
               <TouchableOpacity style={[styles.assignmentChip, !form.instructorId && styles.assignmentChipActive]} onPress={() => setField('instructorId', '')}><Text style={styles.assignmentText}>Не назначен</Text></TouchableOpacity>
               {instructors.map((instructor) => <TouchableOpacity key={instructor.id} style={[styles.assignmentChip, form.instructorId === instructor.id && styles.assignmentChipActive]} onPress={() => setField('instructorId', instructor.id)}><Text style={styles.assignmentText}>{instructor.fullName}</Text></TouchableOpacity>)}
             </View>
-            <TextInput style={styles.input} placeholder="Категория (например, B)" value={form.category} onChangeText={(v) => setField('category', v)} />
-            <TextInput style={[styles.input, styles.comment]} placeholder="Комментарий" value={form.comment} onChangeText={(v) => setField('comment', v)} multiline />
+            <Text style={styles.fieldLabel}>Комментарий</Text>
+            <TextInput style={[styles.input, styles.comment]} placeholder="Дополнительная информация" value={form.comment} onChangeText={(v) => setField('comment', v)} multiline />
             <View style={styles.toolbar}>
               <TouchableOpacity style={styles.primaryButton} onPress={saveStudent}>
                 <Text style={styles.primaryButtonText}>Сохранить</Text>
@@ -197,7 +235,8 @@ export default function StudentsScreen({ students, onStudentsChange, instructors
           return (
             <View key={student.id} style={styles.card}>
               <Text style={styles.name}>{student.fullName}</Text>
-              <Text style={styles.muted}>{student.phone || 'Телефон не указан'} · Категория {student.category || '—'}</Text>
+              <TouchableOpacity disabled={!student.phone} onPress={() => Linking.openURL(`tel:${phoneForDial(student.phone)}`)}><Text style={styles.phone}>{phoneForDisplay(student.phone)}</Text></TouchableOpacity>
+              <Text style={styles.muted}>Категория: {student.category || '—'}</Text>
               <Text style={styles.remaining}>Осталось занятий: {remaining} из {student.packageLessons}</Text>
               <Text style={styles.muted}>Проведено часов: {student.drivenHours} · Долг: {debt.toLocaleString('ru-RU')} ₽</Text>
               <Text style={styles.muted}>Инструктор: {instructors.find((x) => x.id === student.instructorId)?.fullName || 'Не назначен'}</Text>
@@ -236,6 +275,8 @@ const styles = StyleSheet.create({
   list: { paddingBottom: 24 },
   formCard: { backgroundColor: '#eff6ff', borderRadius: 14, padding: 13, marginBottom: 12, gap: 8 },
   formTitle: { fontSize: 18, fontWeight: '800', color: '#172554' },
+  fieldLabel: { color: '#334155', fontWeight: '700', marginTop: 4, marginBottom: -3 },
+  phone: { color: '#2563eb', fontWeight: '700', marginTop: 5 },
   input: { backgroundColor: '#fff', borderRadius: 9, padding: 11, borderWidth: 1, borderColor: '#dbeafe' },
   twoColumns: { flexDirection: 'row', gap: 8 },
   half: { flex: 1, minWidth: 0 },

@@ -8,12 +8,14 @@ type Props = {
   students: Student[];
   appointments: Appointment[];
   onAppointmentsChange: (items: Appointment[]) => void;
+  theme?: 'dark'|'light';
 };
 
 const makeId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 const emptyAppointment = { date: '', time: '', studentId: '', status: 'Запланировано' as Appointment['status'] };
 
-export default function InstructorsScreen({ instructors, onChange, students, appointments, onAppointmentsChange }: Props) {
+export default function InstructorsScreen({ instructors, onChange, students, appointments, onAppointmentsChange, theme='dark' }: Props) {
+  const dark=theme==='dark';
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [car, setCar] = useState('');
@@ -57,35 +59,35 @@ export default function InstructorsScreen({ instructors, onChange, students, app
     closeAppointment();
   };
 
-  return <ScrollView style={s.screen} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
-    <Text style={s.heading}>Инструкторы</Text>
-    <Text style={s.sub}>Карточки инструкторов и управление их записями на занятия.</Text>
-    <View style={s.card}>
-      <Text style={s.section}>{editingId ? 'Редактирование инструктора' : 'Новый инструктор'}</Text>
-      <Text style={s.label}>ФИО инструктора</Text><TextInput value={name} onChangeText={setName} placeholder="Иванов Иван Иванович" style={s.input}/>
-      <Text style={s.label}>Телефон</Text><TextInput value={phone} onChangeText={setPhone} placeholder="+7 ..." keyboardType="phone-pad" style={s.input}/>
-      <Text style={s.label}>Автомобиль</Text><TextInput value={car} onChangeText={setCar} placeholder="Марка и модель" style={s.input}/>
-      <Text style={s.label}>Государственный номер</Text><TextInput value={plate} onChangeText={setPlate} placeholder="А000АА 00" style={s.input}/>
-      <Text style={s.label}>Описание автомобиля</Text><TextInput value={description} onChangeText={setDescription} placeholder="Цвет, коробка передач и другое" style={s.input}/>
+  return <ScrollView style={[s.screen,dark&&{backgroundColor:'#101114'}]} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
+    <Text style={[s.heading,dark&&{color:'#f8fafc'}]}>Инструкторы</Text>
+    <Text style={[s.sub,dark&&{color:'#a1a1aa'}]}>Карточки инструкторов и управление их записями на занятия.</Text>
+    <View style={[s.card,dark&&{backgroundColor:'#1b1d22',borderWidth:1,borderColor:'#30343b'}]}>
+      <Text style={[s.section,dark&&{color:'#f8fafc'}]}>{editingId ? 'Редактирование инструктора' : 'Новый инструктор'}</Text>
+      <Text style={[s.label,dark&&{color:'#cbd5e1'}]}>ФИО инструктора</Text><TextInput value={name} onChangeText={setName} placeholder="Иванов Иван Иванович" style={[s.input,dark&&{backgroundColor:'#24262c',borderColor:'#3b4049',color:'#f8fafc'}]}/>
+      <Text style={[s.label,dark&&{color:'#cbd5e1'}]}>Телефон</Text><TextInput value={phone} onChangeText={setPhone} placeholder="+7 ..." keyboardType="phone-pad" style={[s.input,dark&&{backgroundColor:'#24262c',borderColor:'#3b4049',color:'#f8fafc'}]}/>
+      <Text style={[s.label,dark&&{color:'#cbd5e1'}]}>Автомобиль</Text><TextInput value={car} onChangeText={setCar} placeholder="Марка и модель" style={[s.input,dark&&{backgroundColor:'#24262c',borderColor:'#3b4049',color:'#f8fafc'}]}/>
+      <Text style={[s.label,dark&&{color:'#cbd5e1'}]}>Государственный номер</Text><TextInput value={plate} onChangeText={setPlate} placeholder="А000АА 00" style={[s.input,dark&&{backgroundColor:'#24262c',borderColor:'#3b4049',color:'#f8fafc'}]}/>
+      <Text style={[s.label,dark&&{color:'#cbd5e1'}]}>Описание автомобиля</Text><TextInput value={description} onChangeText={setDescription} placeholder="Цвет, коробка передач и другое" style={[s.input,dark&&{backgroundColor:'#24262c',borderColor:'#3b4049',color:'#f8fafc'}]}/>
       <TouchableOpacity style={s.add} onPress={add}><Text style={s.addText}>{editingId ? 'Сохранить изменения' : 'Добавить инструктора'}</Text></TouchableOpacity>
       {editingId && <TouchableOpacity style={s.cancel} onPress={reset}><Text style={s.cancelText}>Отмена</Text></TouchableOpacity>}
     </View>
 
-    <View style={s.card}>
-      <Text style={s.section}>Список инструкторов ({instructors.length})</Text>
-      {instructors.length === 0 ? <Text style={s.empty}>Пока инструкторов нет. Добавьте первого выше.</Text> : instructors.map(item => {
+    <View style={[s.card,dark&&{backgroundColor:'#1b1d22',borderWidth:1,borderColor:'#30343b'}]}>
+      <Text style={[s.section,dark&&{color:'#f8fafc'}]}>Список инструкторов ({instructors.length})</Text>
+      {instructors.length === 0 ? <Text style={[s.empty,dark&&{color:'#a1a1aa'}]}>Пока инструкторов нет. Добавьте первого выше.</Text> : instructors.map(item => {
         const linkedAppointments = appointments.filter(a => a.instructorId === item.id).sort((a,b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`));
         return <View key={item.id} style={s.person}>
-          <Text style={s.name}>{item.fullName}</Text>
-          {!!item.phone && <Text style={s.detail}>Телефон: {item.phone}</Text>}
-          {!!item.car && <Text style={s.detail}>Автомобиль: {item.car}</Text>}
-          {!!item.plate && <Text style={s.detail}>Госномер: {item.plate}</Text>}
-          {!!item.description && <Text style={s.detail}>{item.description}</Text>}
+          <Text style={[s.name,dark&&{color:'#f8fafc'}]}>{item.fullName}</Text>
+          {!!item.phone && <Text style={[s.detail,dark&&{color:'#a1a1aa'}]}>Телефон: {item.phone}</Text>}
+          {!!item.car && <Text style={[s.detail,dark&&{color:'#a1a1aa'}]}>Автомобиль: {item.car}</Text>}
+          {!!item.plate && <Text style={[s.detail,dark&&{color:'#a1a1aa'}]}>Госномер: {item.plate}</Text>}
+          {!!item.description && <Text style={[s.detail,dark&&{color:'#a1a1aa'}]}>{item.description}</Text>}
           <View style={s.actions}><TouchableOpacity onPress={() => edit(item)}><Text style={s.edit}>Изменить</Text></TouchableOpacity><TouchableOpacity onPress={() => remove(item)}><Text style={s.delete}>Удалить</Text></TouchableOpacity></View>
           <View style={s.bookingSection}>
             <Text style={s.bookingHeading}>Записи ({linkedAppointments.length})</Text>
             {linkedAppointments.length === 0 ? <Text style={s.emptySmall}>Записей пока нет.</Text> : linkedAppointments.map(a => <View key={a.id} style={s.bookingRow}>
-              <View style={s.bookingInfo}><Text style={s.bookingName}>{a.studentName}</Text><Text style={s.detail}>{a.date.split('-').reverse().join('.')} · {a.time} · {a.duration} ч</Text><Text style={[s.status, a.status === 'Отменено' && s.statusCancelled, a.status === 'Проведено' && s.statusDone]}>{a.status}</Text></View>
+              <View style={s.bookingInfo}><Text style={s.bookingName}>{a.studentName}</Text><Text style={[s.detail,dark&&{color:'#a1a1aa'}]}>{a.date.split('-').reverse().join('.')} · {a.time} · {a.duration} ч</Text><Text style={[s.status, a.status === 'Отменено' && s.statusCancelled, a.status === 'Проведено' && s.statusDone]}>{a.status}</Text></View>
               <TouchableOpacity style={s.editBooking} onPress={() => openAppointment(a)}><Text style={s.editBookingText}>Изменить</Text></TouchableOpacity>
             </View>)}
           </View>
@@ -96,11 +98,11 @@ export default function InstructorsScreen({ instructors, onChange, students, app
     <Modal visible={!!editingAppointment} transparent animationType="slide" onRequestClose={closeAppointment}>
       <View style={s.overlay}><View style={s.modal}>
         <View style={s.modalHead}><Text style={s.modalTitle}>Изменить запись</Text><TouchableOpacity onPress={closeAppointment}><Text style={s.close}>✕</Text></TouchableOpacity></View>
-        <Text style={s.label}>Дата (ГГГГ-ММ-ДД)</Text><TextInput value={appointmentForm.date} onChangeText={v => setAppointmentForm(x => ({ ...x, date: v }))} style={s.input} placeholder="2026-12-18"/>
-        <Text style={s.label}>Время (ЧЧ:ММ)</Text><TextInput value={appointmentForm.time} onChangeText={v => setAppointmentForm(x => ({ ...x, time: v }))} style={s.input} placeholder="09:00" keyboardType="numbers-and-punctuation"/>
-        <Text style={s.label}>Ученик</Text>
+        <Text style={[s.label,dark&&{color:'#cbd5e1'}]}>Дата (ГГГГ-ММ-ДД)</Text><TextInput value={appointmentForm.date} onChangeText={v => setAppointmentForm(x => ({ ...x, date: v }))} style={[s.input,dark&&{backgroundColor:'#24262c',borderColor:'#3b4049',color:'#f8fafc'}]} placeholder="2026-12-18"/>
+        <Text style={[s.label,dark&&{color:'#cbd5e1'}]}>Время (ЧЧ:ММ)</Text><TextInput value={appointmentForm.time} onChangeText={v => setAppointmentForm(x => ({ ...x, time: v }))} style={[s.input,dark&&{backgroundColor:'#24262c',borderColor:'#3b4049',color:'#f8fafc'}]} placeholder="09:00" keyboardType="numbers-and-punctuation"/>
+        <Text style={[s.label,dark&&{color:'#cbd5e1'}]}>Ученик</Text>
         <ScrollView style={s.studentPicker} nestedScrollEnabled>{activeStudents.map(student => <TouchableOpacity key={student.id} onPress={() => setAppointmentForm(x => ({ ...x, studentId: student.id }))} style={[s.studentOption, appointmentForm.studentId === student.id && s.studentOptionActive]}><Text style={s.studentOptionText}>{student.fullName}</Text>{appointmentForm.studentId === student.id && <Text style={s.check}>✓</Text>}</TouchableOpacity>)}</ScrollView>
-        <Text style={s.label}>Статус занятия</Text><View style={s.statusChoices}>{(['Запланировано', 'Проведено', 'Отменено'] as Appointment['status'][]).map(status => <TouchableOpacity key={status} onPress={() => setAppointmentForm(x => ({ ...x, status }))} style={[s.statusChoice, appointmentForm.status === status && s.statusChoiceActive]}><Text style={s.statusChoiceText}>{status}</Text></TouchableOpacity>)}</View>
+        <Text style={[s.label,dark&&{color:'#cbd5e1'}]}>Статус занятия</Text><View style={s.statusChoices}>{(['Запланировано', 'Проведено', 'Отменено'] as Appointment['status'][]).map(status => <TouchableOpacity key={status} onPress={() => setAppointmentForm(x => ({ ...x, status }))} style={[s.statusChoice, appointmentForm.status === status && s.statusChoiceActive]}><Text style={s.statusChoiceText}>{status}</Text></TouchableOpacity>)}</View>
         <TouchableOpacity style={s.add} onPress={saveAppointment}><Text style={s.addText}>Сохранить запись</Text></TouchableOpacity>
         <TouchableOpacity style={s.cancel} onPress={closeAppointment}><Text style={s.cancelText}>Отмена</Text></TouchableOpacity>
       </View></View>

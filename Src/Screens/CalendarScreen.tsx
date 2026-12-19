@@ -9,6 +9,7 @@ type Props = {
   instructors: Instructor[];
   workSlots: WorkSlot[];
   onWorkSlotsChange: (items: WorkSlot[]) => void;
+  theme?: 'dark'|'light';
 };
 const makeId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 const dateKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
@@ -25,7 +26,8 @@ function Wheel({ values, value, onChange }: { values: number[]; value: number; o
   </ScrollView>;
 }
 
-export default function CalendarScreen({students,appointments,onAppointmentsChange,instructors,workSlots,onWorkSlotsChange}:Props) {
+export default function CalendarScreen({students,appointments,onAppointmentsChange,instructors,workSlots,onWorkSlotsChange,theme='dark'}:Props) {
+  const dark=theme==='dark';
   const [week,setWeek]=useState(()=>monday(new Date()));
   const [instructorId,setInstructorId]=useState(instructors[0]?.id||'');
   const [editing,setEditing]=useState<WorkSlot|null>(null);
@@ -85,23 +87,23 @@ export default function CalendarScreen({students,appointments,onAppointmentsChan
   const shift=(n:number)=>{const d=new Date(week);d.setDate(d.getDate()+7*n);setWeek(d);close();};
   const currentBooking=editing&&!isNew?booking(editing):undefined;
 
-  return <ScrollView style={s.screen} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
-    <Text style={s.heading}>Расписание занятий</Text>
-    <Text style={s.subtitle}>Свободное время ведётся отдельно для каждого инструктора.</Text>
-    <View style={s.card}>
-      <Text style={s.label}>Инструктор</Text>
-      {instructors.length===0?<Text style={s.hint}>Сначала добавьте инструкторов в разделе «Инструкторы».</Text>:
+  return <ScrollView style={[s.screen,dark&&{backgroundColor:'#101114'}]} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
+    <Text style={[s.heading,dark&&{color:'#f8fafc'}]}>Расписание занятий</Text>
+    <Text style={[s.subtitle,dark&&{color:'#a1a1aa'}]}>Свободное время ведётся отдельно для каждого инструктора.</Text>
+    <View style={[s.card,dark&&{backgroundColor:'#1b1d22',borderWidth:1,borderColor:'#30343b'}]}>
+      <Text style={[s.label,dark&&{color:'#cbd5e1'}]}>Инструктор</Text>
+      {instructors.length===0?<Text style={[s.hint,dark&&{color:'#a1a1aa'}]}>Сначала добавьте инструкторов в разделе «Инструкторы».</Text>:
         <View style={s.chips}>{instructors.map(x=><TouchableOpacity key={x.id} onPress={()=>{setInstructorId(x.id);close();}} style={[s.chip,instructorId===x.id&&s.chipOn]}><Text style={[s.chipText,instructorId===x.id&&s.chipTextOn]}>{x.fullName}</Text></TouchableOpacity>)}</View>}
       <View style={s.weekNav}>
         <TouchableOpacity onPress={()=>shift(-1)} style={s.navButton}><Text style={s.navArrow}>‹</Text></TouchableOpacity>
-        <Text style={s.weekText}>{days[0].slice(8,10)}.{days[0].slice(5,7)} — {days[6].slice(8,10)}.{days[6].slice(5,7)}</Text>
+        <Text style={[s.weekText,dark&&{color:'#f8fafc'}]}>{days[0].slice(8,10)}.{days[0].slice(5,7)} — {days[6].slice(8,10)}.{days[6].slice(5,7)}</Text>
         <TouchableOpacity onPress={()=>shift(1)} style={s.navButton}><Text style={s.navArrow}>›</Text></TouchableOpacity>
       </View>
       {days.map((day,i)=>{
         const list=slots.filter(x=>x.date===day);
         return <View key={day} style={s.day}>
-          <View style={s.dayHead}><Text style={s.dayTitle}>{names[i]} {day.slice(8,10)}.{day.slice(5,7)}</Text><TouchableOpacity onPress={()=>open(null,day)} style={s.addTime}><Text style={s.addTimeText}>+ Добавить время</Text></TouchableOpacity></View>
-          <View style={s.slotWrap}>{list.length===0?<Text style={s.hint}>Нет свободных слотов</Text>:list.map(slot=>{
+          <View style={s.dayHead}><Text style={[s.dayTitle,dark&&{color:'#f8fafc'}]}>{names[i]} {day.slice(8,10)}.{day.slice(5,7)}</Text><TouchableOpacity onPress={()=>open(null,day)} style={s.addTime}><Text style={s.addTimeText}>+ Добавить время</Text></TouchableOpacity></View>
+          <View style={s.slotWrap}>{list.length===0?<Text style={[s.hint,dark&&{color:'#a1a1aa'}]}>Нет свободных слотов</Text>:list.map(slot=>{
             const a=booking(slot);
             return <TouchableOpacity key={slot.id} onPress={()=>open(slot,day)} style={[s.slot,a&&s.bookedSlot]}>
               <Text style={[s.slotTime,a&&s.bookedText]}>{slot.time}</Text>{!!a&&<Text style={s.studentName}>{a.studentName}</Text>}
@@ -112,13 +114,13 @@ export default function CalendarScreen({students,appointments,onAppointmentsChan
       })}
     </View>
     <Modal visible={!!editing} transparent animationType="slide" onRequestClose={close}>
-      <View style={s.overlay}><View style={s.modal}>
-        <View style={s.modalHead}><Text style={s.modalTitle}>{isNew?'Добавить свободное время':'Настройки слота'}</Text><TouchableOpacity onPress={close}><Text style={s.close}>✕</Text></TouchableOpacity></View>
-        {!!editing&&<Text style={s.modalSub}>{editing.date.split('-').reverse().join('.')} · {instructors.find(x=>x.id===instructorId)?.fullName||'Инструктор'}</Text>}
-        <Text style={s.label}>Время начала</Text>
+      <View style={s.overlay}><View style={[s.modal,dark&&{backgroundColor:'#1b1d22'}]}>
+        <View style={s.modalHead}><Text style={[s.modalTitle,dark&&{color:'#f8fafc'}]}>{isNew?'Добавить свободное время':'Настройки слота'}</Text><TouchableOpacity onPress={close}><Text style={s.close}>✕</Text></TouchableOpacity></View>
+        {!!editing&&<Text style={[s.modalSub,dark&&{color:'#a1a1aa'}]}>{editing.date.split('-').reverse().join('.')} · {instructors.find(x=>x.id===instructorId)?.fullName||'Инструктор'}</Text>}
+        <Text style={[s.label,dark&&{color:'#cbd5e1'}]}>Время начала</Text>
         <View style={s.wheelRow}><View style={s.wheelCol}><Text style={s.caption}>ЧАСЫ</Text><Wheel values={Array.from({length:24},(_,i)=>i)} value={hour} onChange={setHour}/></View><Text style={s.colon}>:</Text><View style={s.wheelCol}><Text style={s.caption}>МИНУТЫ</Text><Wheel values={Array.from({length:60},(_,i)=>i)} value={minute} onChange={setMinute}/></View></View>
         {currentBooking?<View style={s.bookingBox}><Text style={s.bookingTitle}>Слот занят</Text><Text style={s.bookingStudent}>{currentBooking.studentName}</Text><TouchableOpacity onPress={()=>editing&&cancelBooking(editing)} style={s.cancelBooking}><Text style={s.cancelBookingText}>Отменить запись ученика</Text></TouchableOpacity></View>:
-          <><Text style={s.label}>Записать ученика</Text>{activeStudents.length===0?<Text style={s.hint}>Сначала добавьте ученика в разделе «Ученики».</Text>:
+          <><Text style={[s.label,dark&&{color:'#cbd5e1'}]}>Записать ученика</Text>{activeStudents.length===0?<Text style={[s.hint,dark&&{color:'#a1a1aa'}]}>Сначала добавьте ученика в разделе «Ученики».</Text>:
             <ScrollView style={s.studentList} nestedScrollEnabled>{activeStudents.map(x=><TouchableOpacity key={x.id} onPress={()=>setStudentId(x.id)} style={[s.studentRow,studentId===x.id&&s.studentOn]}><Text style={[s.studentText,studentId===x.id&&s.studentTextOn]}>{x.fullName}</Text>{studentId===x.id&&<Text style={s.check}>✓</Text>}</TouchableOpacity>)}</ScrollView>}</>}
         <TouchableOpacity onPress={save} style={s.primary}><Text style={s.primaryText}>{isNew?'Сохранить время':'Сохранить изменения'}</Text></TouchableOpacity>
         {!isNew&&!currentBooking&&<TouchableOpacity onPress={remove} style={s.delete}><Text style={s.deleteText}>Удалить слот</Text></TouchableOpacity>}

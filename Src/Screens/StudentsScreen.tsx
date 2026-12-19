@@ -15,6 +15,7 @@ type Props = {
   students: Student[];
   onStudentsChange?: (students: Student[]) => void;
   instructors?: Instructor[];
+  theme?: 'dark'|'light';
 };
 
 const formatPhoneInput = (value: string) => {
@@ -60,7 +61,8 @@ const emptyForm = {
   instructorId: '',
 };
 
-export default function StudentsScreen({ students, onStudentsChange, instructors = [] }: Props) {
+export default function StudentsScreen({ students, onStudentsChange, instructors = [], theme='dark' }: Props) {
+  const dark=theme==='dark';
   const [items, setItems] = useState<Student[]>(students);
   const [query, setQuery] = useState('');
   const [showArchived, setShowArchived] = useState(false);
@@ -173,13 +175,13 @@ export default function StudentsScreen({ students, onStudentsChange, instructors
   };
 
   return (
-    <View style={styles.screen}>
-      <Text style={styles.title}>Ученики</Text>
+    <View style={[styles.screen,dark&&{backgroundColor:'#101114'}]}>
+      <Text style={[styles.title,dark&&{color:'#f8fafc'}]}>Ученики</Text>
       <TextInput
         value={query}
         onChangeText={setQuery}
         placeholder="Поиск по ФИО или телефону"
-        style={styles.search}
+        style={[styles.search,dark&&{backgroundColor:'#1b1d22',color:'#f8fafc',borderWidth:1,borderColor:'#30343b'}]}
       />
       <View style={styles.toolbar}>
         <TouchableOpacity style={styles.primaryButton} onPress={startAdd}>
@@ -192,31 +194,31 @@ export default function StudentsScreen({ students, onStudentsChange, instructors
 
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.list}>
         {showForm && (
-          <View style={styles.formCard}>
-            <Text style={styles.formTitle}>{editingId ? 'Редактировать ученика' : 'Новый ученик'}</Text>
-            <Text style={styles.fieldLabel}>ФИО ученика *</Text>
-            <TextInput style={styles.input} placeholder="Фамилия Имя Отчество" value={form.fullName} onChangeText={(v) => setField('fullName', v)} />
-            <Text style={styles.fieldLabel}>Номер телефона</Text>
-            <TextInput style={styles.input} placeholder="+7 (___) ___ __ __" value={form.phone} onChangeText={(v) => setField('phone', formatPhoneInput(v))} keyboardType="phone-pad" maxLength={18} />
-            <Text style={styles.fieldLabel}>Обучение</Text>
+          <View style={[styles.formCard,dark&&{backgroundColor:'#1b1d22',borderWidth:1,borderColor:'#30343b'}]}>
+            <Text style={[styles.formTitle,dark&&{color:'#f8fafc'}]}>{editingId ? 'Редактировать ученика' : 'Новый ученик'}</Text>
+            <Text style={[styles.fieldLabel,dark&&{color:'#cbd5e1'}]}>ФИО ученика *</Text>
+            <TextInput style={[styles.input,dark&&{backgroundColor:'#24262c',borderColor:'#3b4049',color:'#f8fafc'}]} placeholder="Фамилия Имя Отчество" value={form.fullName} onChangeText={(v) => setField('fullName', v)} />
+            <Text style={[styles.fieldLabel,dark&&{color:'#cbd5e1'}]}>Номер телефона</Text>
+            <TextInput style={[styles.input,dark&&{backgroundColor:'#24262c',borderColor:'#3b4049',color:'#f8fafc'}]} placeholder="+7 (___) ___ __ __" value={form.phone} onChangeText={(v) => setField('phone', formatPhoneInput(v))} keyboardType="phone-pad" maxLength={18} />
+            <Text style={[styles.fieldLabel,dark&&{color:'#cbd5e1'}]}>Обучение</Text>
             <View style={styles.twoColumns}>
-              <TextInput style={[styles.input, styles.half]} placeholder="Количество занятий" value={form.packageLessons} onChangeText={(v) => setField('packageLessons', v)} keyboardType="numeric" />
-              <TextInput style={[styles.input, styles.half]} placeholder="Проведено часов" value={form.drivenHours} onChangeText={(v) => setField('drivenHours', v)} keyboardType="numeric" />
+              <TextInput style={[styles.input, styles.half,dark&&{backgroundColor:'#24262c',borderColor:'#3b4049',color:'#f8fafc'}]} placeholder="Количество занятий" value={form.packageLessons} onChangeText={(v) => setField('packageLessons', v)} keyboardType="numeric" />
+              <TextInput style={[styles.input, styles.half,dark&&{backgroundColor:'#24262c',borderColor:'#3b4049',color:'#f8fafc'}]} placeholder="Проведено часов" value={form.drivenHours} onChangeText={(v) => setField('drivenHours', v)} keyboardType="numeric" />
             </View>
-            <Text style={styles.fieldLabel}>Стоимость и оплата</Text>
+            <Text style={[styles.fieldLabel,dark&&{color:'#cbd5e1'}]}>Стоимость и оплата</Text>
             <View style={styles.twoColumns}>
-              <TextInput style={[styles.input, styles.half]} placeholder="Стоимость, ₽" value={form.price} onChangeText={(v) => setField('price', v)} keyboardType="numeric" />
-              <TextInput style={[styles.input, styles.half]} placeholder="Оплачено, ₽" value={form.paid} onChangeText={(v) => setField('paid', v)} keyboardType="numeric" />
+              <TextInput style={[styles.input, styles.half,dark&&{backgroundColor:'#24262c',borderColor:'#3b4049',color:'#f8fafc'}]} placeholder="Стоимость, ₽" value={form.price} onChangeText={(v) => setField('price', v)} keyboardType="numeric" />
+              <TextInput style={[styles.input, styles.half,dark&&{backgroundColor:'#24262c',borderColor:'#3b4049',color:'#f8fafc'}]} placeholder="Оплачено, ₽" value={form.paid} onChangeText={(v) => setField('paid', v)} keyboardType="numeric" />
             </View>
-            <Text style={styles.fieldLabel}>Категория водительских прав</Text>
-            <TextInput style={styles.input} placeholder="Например, B" value={form.category} onChangeText={(v) => setField('category', v)} />
-            <Text style={styles.assignmentLabel}>Инструктор</Text>
+            <Text style={[styles.fieldLabel,dark&&{color:'#cbd5e1'}]}>Категория водительских прав</Text>
+            <TextInput style={[styles.input,dark&&{backgroundColor:'#24262c',borderColor:'#3b4049',color:'#f8fafc'}]} placeholder="Например, B" value={form.category} onChangeText={(v) => setField('category', v)} />
+            <Text style={[styles.assignmentLabel,dark&&{color:'#cbd5e1'}]}>Инструктор</Text>
             <View style={styles.assignmentRow}>
               <TouchableOpacity style={[styles.assignmentChip, !form.instructorId && styles.assignmentChipActive]} onPress={() => setField('instructorId', '')}><Text style={styles.assignmentText}>Не назначен</Text></TouchableOpacity>
               {instructors.map((instructor) => <TouchableOpacity key={instructor.id} style={[styles.assignmentChip, form.instructorId === instructor.id && styles.assignmentChipActive]} onPress={() => setField('instructorId', instructor.id)}><Text style={styles.assignmentText}>{instructor.fullName}</Text></TouchableOpacity>)}
             </View>
-            <Text style={styles.fieldLabel}>Комментарий</Text>
-            <TextInput style={[styles.input, styles.comment]} placeholder="Дополнительная информация" value={form.comment} onChangeText={(v) => setField('comment', v)} multiline />
+            <Text style={[styles.fieldLabel,dark&&{color:'#cbd5e1'}]}>Комментарий</Text>
+            <TextInput style={[styles.input, styles.comment,dark&&{backgroundColor:'#24262c',borderColor:'#3b4049',color:'#f8fafc'}]} placeholder="Дополнительная информация" value={form.comment} onChangeText={(v) => setField('comment', v)} multiline />
             <View style={styles.toolbar}>
               <TouchableOpacity style={styles.primaryButton} onPress={saveStudent}>
                 <Text style={styles.primaryButtonText}>Сохранить</Text>
@@ -233,14 +235,14 @@ export default function StudentsScreen({ students, onStudentsChange, instructors
           const remaining = Math.max(0, student.packageLessons - usedLessons);
           const debt = Math.max(0, student.price - student.paid);
           return (
-            <View key={student.id} style={styles.card}>
-              <Text style={styles.name}>{student.fullName}</Text>
+            <View key={student.id} style={[styles.card,dark&&{backgroundColor:'#1b1d22',borderWidth:1,borderColor:'#30343b'}]}>
+              <Text style={[styles.name,dark&&{color:'#f8fafc'}]}>{student.fullName}</Text>
               <TouchableOpacity disabled={!student.phone} onPress={() => Linking.openURL(`tel:${phoneForDial(student.phone)}`)}><Text style={styles.phone}>{phoneForDisplay(student.phone)}</Text></TouchableOpacity>
-              <Text style={styles.muted}>Категория: {student.category || '—'}</Text>
+              <Text style={[styles.muted,dark&&{color:'#a1a1aa'}]}>Категория: {student.category || '—'}</Text>
               <Text style={styles.remaining}>Осталось занятий: {remaining} из {student.packageLessons}</Text>
-              <Text style={styles.muted}>Проведено часов: {student.drivenHours} · Долг: {debt.toLocaleString('ru-RU')} ₽</Text>
-              <Text style={styles.muted}>Инструктор: {instructors.find((x) => x.id === student.instructorId)?.fullName || 'Не назначен'}</Text>
-              {!!student.comment && <Text style={styles.commentText}>{student.comment}</Text>}
+              <Text style={[styles.muted,dark&&{color:'#a1a1aa'}]}>Проведено часов: {student.drivenHours} · Долг: {debt.toLocaleString('ru-RU')} ₽</Text>
+              <Text style={[styles.muted,dark&&{color:'#a1a1aa'}]}>Инструктор: {instructors.find((x) => x.id === student.instructorId)?.fullName || 'Не назначен'}</Text>
+              {!!student.comment && <Text style={[styles.commentText,dark&&{color:'#cbd5e1'}]}>{student.comment}</Text>}
               <View style={styles.toolbar}>
                 <TouchableOpacity style={styles.secondaryButton} onPress={() => startEdit(student)}>
                   <Text style={styles.secondaryButtonText}>Изменить</Text>
@@ -257,7 +259,7 @@ export default function StudentsScreen({ students, onStudentsChange, instructors
             </View>
           );
         })}
-        {filtered.length === 0 && <Text style={styles.empty}>Учеников пока нет.</Text>}
+        {filtered.length === 0 && <Text style={[styles.empty,dark&&{color:'#a1a1aa'}]}>Учеников пока нет.</Text>}
       </ScrollView>
     </View>
   );

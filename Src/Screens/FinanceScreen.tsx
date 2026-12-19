@@ -8,14 +8,17 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { Expense, Payment } from '../types';
+import { Expense, Payment, Student } from '../types';
 
 type Props = {
   mode: 'cash' | 'expenses';
   payments: Payment[];
   expenses: Expense[];
+  students: Student[];
+  onStudentsChange: (items: Student[]) => void;
   onPaymentsChange: (items: Payment[]) => void;
   onExpensesChange: (items: Expense[]) => void;
+  theme?: 'dark'|'light';
 };
 
 const today = () => {
@@ -32,13 +35,19 @@ export default function FinanceScreen({
   mode,
   payments,
   expenses,
+  students,
+  onStudentsChange,
   onPaymentsChange,
   onExpensesChange,
+  theme = 'dark',
 }: Props) {
+  const dark = theme === 'dark';
   const isCash = mode === 'cash';
   const [date, setDate] = useState(today());
   const [amount, setAmount] = useState('');
-  const [studentName, setStudentName] = useState('');
+  const [studentId, setStudentId] = useState('');
+  const selectedStudent = students.find((student) => student.id === studentId && !student.archived);
+  const studentName = selectedStudent?.fullName || ''; 
   const [category, setCategory] = useState(expenseCategories[0]);
   const [note, setNote] = useState('');
 
@@ -54,8 +63,8 @@ export default function FinanceScreen({
       Alert.alert('Проверьте сумму', 'Введите сумму больше нуля.');
       return;
     }
-    if (isCash && !studentName.trim()) {
-      Alert.alert('Укажите ученика', 'Введите ФИО ученика, от которого получена оплата.');
+    if (isCash && !selectedStudent) {
+      Alert.alert('Выберите ученика', 'Выберите ученика из списка.');
       return;
     }
 
@@ -63,12 +72,14 @@ export default function FinanceScreen({
       const payment: Payment = {
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
         date,
-        studentName: studentName.trim(),
+        studentName: selectedStudent!.fullName,
+        studentId: selectedStudent!.id,
         amount: value,
         note: note.trim(),
       };
       onPaymentsChange([payment, ...payments]);
-      setStudentName('');
+      onStudentsChange(students.map((student) => student.id === selectedStudent!.id ? { ...student, paid: Math.max(0, Number(student.paid || 0)) + value } : student));
+      setStudentId('');
     } else {
       const expense: Expense = {
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -91,34 +102,45 @@ export default function FinanceScreen({
         text: 'Удалить',
         style: 'destructive',
         onPress: () => {
-          if (isCash) onPaymentsChange(payments.filter((item) => item.id !== id));
-          else onExpensesChange(expenses.filter((item) => item.id !== id));
+          if (isCash) {
+            const payment = payments.find((item) => item.id === id);
+            onPaymentsChange(payments.filter((item) => item.id !== id));
+            if (payment) onStudentsChange(students.map((student) => student.id === payment.studentId || (!payment.studentId && student.fullName === payment.studentName) ? { ...student, paid: Math.max(0, Number(student.paid || 0) - payment.amount) } : student));
+          } else onExpensesChange(expenses.filter((item) => item.id !== id));
         },
       },
     ]);
   };
 
   return (
-    <View style={styles.screen}>
+    <View style={[styles.screen,dark&&{backgroundColor:'#101114'}]}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
-        <Text style={styles.title}>{isCash ? 'Касса' : 'Расходы'}</Text>
-        <Text style={styles.label}>Дата (ГГГГ-ММ-ДД)</Text>
-        <TextInput value={date} onChangeText={setDate} style={styles.input} placeholder="2026-12-17" />
-        <View style={styles.totalCard}>
-          <Text style={styles.totalLabel}>{isCash ? 'Получено за выбранную дату' : 'Потрачено за выбранную дату'}</Text>
-          <Text style={styles.total}>{total.toLocaleString('ru-RU')} ₽</Text>
+        <Text style={[styles.title,dark&&{color:'#f8fafc'}]}>{isCash ? 'Касса' : 'Расходы'}</Text>
+        <Text style={[styles.label,dark&&{color:'#cbd5e1'}]}>Дата (ГГГГ-ММ-ДД)</Text>
+        <TextInput value={date} onChangeText={setDate} style={[styles.input,dark&&{backgroundColor:'#1b1d22',borderColor:'#30343b',color:'#f8fafc'}]} placeholder="2026-12-17" />
+        <View style={[styles.totalCard,dark&&{backgroundColor:'#24262c',borderWidth:1,borderColor:'#3b4049'}]}>
+          <Text style={[styles.totalLabel,dark&&{color:'#facc15'}]}>{isCash ? 'Получено за выбранную дату' : 'Потрачено за выбранную дату'}</Text>
+          <Text style={[styles.total,dark&&{color:'#f8fafc'}]}>{total.toLocaleString('ru-RU')} ₽</Text>
         </View>
 
-        <View style={styles.form}>
-          <Text style={styles.formTitle}>{isCash ? 'Добавить оплату' : 'Добавить расход'}</Text>
+        <View style={[styles.form,dark&&{backgroundColor:'#1b1d22',borderWidth:1,borderColor:'#30343b'}]}>
+          <Text style={[styles.formTitle,dark&&{color:'#f8fafc'}]}>{isCash ? 'Добавить оплату' : 'Добавить расход'}</Text>
           {isCash ? (
             <>
-              <Text style={styles.label}>ФИО ученика</Text>
-              <TextInput value={studentName} onChangeText={setStudentName} style={styles.input} placeholder="Фамилия Имя Отчество" />
+              <Text style={[styles.label,dark&&{color:'#cbd5e1'}]}>ФИО ученика</Text>
+              <View style={styles.studentPicker}>
+                {students.filter((student) => !student.archived).map((student) => (
+                  <TouchableOpacity key={student.id} onPress={() => setStudentId(student.id)} style={[styles.studentChoice, studentId === student.id && styles.studentChoiceActive]}>
+                    <Text style={[styles.studentChoiceText, studentId === student.id && styles.studentChoiceTextActive]}>{student.fullName}</Text>
+                  </TouchableOpacity>
+                ))}
+                {students.filter((student) => !student.archived).length === 0 && <Text style={styles.empty}>Сначала добавьте ученика в разделе «Ученики».</Text>}
+              </View>
+              {!!selectedStudent && <Text style={styles.selectedStudent}>Выбран: {selectedStudent.fullName}</Text>}
             </>
           ) : (
             <>
-              <Text style={styles.label}>Категория расхода</Text>
+              <Text style={[styles.label,dark&&{color:'#cbd5e1'}]}>Категория расхода</Text>
               <View style={styles.categories}>
                 {expenseCategories.map((item) => (
                   <TouchableOpacity key={item} onPress={() => setCategory(item)} style={[styles.category, category === item && styles.categoryActive]}>
@@ -128,25 +150,25 @@ export default function FinanceScreen({
               </View>
             </>
           )}
-          <Text style={styles.label}>Сумма, ₽</Text>
-          <TextInput value={amount} onChangeText={setAmount} style={styles.input} placeholder="Например, 1500" keyboardType="decimal-pad" />
-          <Text style={styles.label}>Комментарий (необязательно)</Text>
-          <TextInput value={note} onChangeText={setNote} style={styles.input} placeholder="Комментарий" />
+          <Text style={[styles.label,dark&&{color:'#cbd5e1'}]}>Сумма, ₽</Text>
+          <TextInput value={amount} onChangeText={setAmount} style={[styles.input,dark&&{backgroundColor:'#1b1d22',borderColor:'#30343b',color:'#f8fafc'}]} placeholder="Например, 1500" keyboardType="decimal-pad" />
+          <Text style={[styles.label,dark&&{color:'#cbd5e1'}]}>Комментарий (необязательно)</Text>
+          <TextInput value={note} onChangeText={setNote} style={[styles.input,dark&&{backgroundColor:'#1b1d22',borderColor:'#30343b',color:'#f8fafc'}]} placeholder="Комментарий" />
           <TouchableOpacity style={styles.saveButton} onPress={save}>
             <Text style={styles.saveText}>{isCash ? 'Сохранить оплату' : 'Сохранить расход'}</Text>
           </TouchableOpacity>
         </View>
 
-        <Text style={styles.sectionTitle}>Записи за {date}</Text>
+        <Text style={[styles.sectionTitle,dark&&{color:'#f8fafc'}]}>Записи за {date}</Text>
         {list.map((item) => (
-          <View key={item.id} style={styles.row}>
+          <View key={item.id} style={[styles.row,dark&&{backgroundColor:'#1b1d22',borderWidth:1,borderColor:'#30343b'}]}>
             <View style={styles.rowInfo}>
-              <Text style={styles.rowTitle}>{isCash ? (item as Payment).studentName : (item as Expense).category}</Text>
-              {!!item.note && <Text style={styles.rowNote}>{item.note}</Text>}
+              <Text style={[styles.rowTitle,dark&&{color:'#f8fafc'}]}>{isCash ? (item as Payment).studentName : (item as Expense).category}</Text>
+              {!!item.note && <Text style={[styles.rowNote,dark&&{color:'#a1a1aa'}]}>{item.note}</Text>}
               <Text style={styles.rowDate}>{item.date}</Text>
             </View>
             <View style={styles.rowRight}>
-              <Text style={styles.rowAmount}>{item.amount.toLocaleString('ru-RU')} ₽</Text>
+              <Text style={[styles.rowAmount,dark&&{color:'#f8fafc'}]}>{item.amount.toLocaleString('ru-RU')} ₽</Text>
               <TouchableOpacity onPress={() => remove(item.id)}>
                 <Text style={styles.delete}>Удалить</Text>
               </TouchableOpacity>
@@ -187,4 +209,10 @@ const styles = StyleSheet.create({
   rowAmount: { fontWeight: '800', color: '#172554' },
   delete: { color: '#dc2626', marginTop: 8, fontWeight: '600' },
   empty: { color: '#64748b', paddingVertical: 14, textAlign: 'center' },
+  studentPicker: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
+  studentChoice: { backgroundColor: '#f1f5f9', paddingVertical: 9, paddingHorizontal: 11, borderRadius: 9, borderWidth: 1, borderColor: '#e2e8f0' },
+  studentChoiceActive: { backgroundColor: '#dbeafe', borderColor: '#2563eb' },
+  studentChoiceText: { color: '#334155', fontWeight: '600' },
+  studentChoiceTextActive: { color: '#1d4ed8', fontWeight: '800' },
+  selectedStudent: { color: '#15803d', fontWeight: '700', marginTop: 7 },
 });

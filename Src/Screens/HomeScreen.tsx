@@ -3,7 +3,8 @@ import { ScrollView, View, Text, StyleSheet } from 'react-native';
 import Stat from '../Components/Stat';
 import { AppData } from '../types';
 
-export default function HomeScreen({ data }: { data: AppData }) {
+export default function HomeScreen({ data, theme = 'dark' }: { data: AppData; theme?: 'dark'|'light' }) {
+  const dark = theme === 'dark';
   const active = data.students.filter((student) => !student.archived);
   const income = data.payments.reduce((total, payment) => total + payment.amount, 0);
   const costs = data.expenses.reduce((total, expense) => total + expense.amount, 0);
@@ -11,21 +12,21 @@ export default function HomeScreen({ data }: { data: AppData }) {
   const money = (value: number) => `${value.toLocaleString('ru-RU')} ₽`;
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.wrap}>
-      <Text style={styles.title}>Моя автошкола</Text>
-      <Text style={styles.sub}>Главная панель</Text>
+    <ScrollView style={[styles.screen, dark && {backgroundColor:'#101114'}]} contentContainerStyle={styles.wrap}>
+      <Text style={[styles.title, dark && {color:'#f8fafc'}]}>Моя автошкола</Text>
+      <Text style={[styles.sub, dark && {color:'#a1a1aa'}]}>Главная панель</Text>
       <View style={styles.grid}>
-        <Stat label="Активные ученики" value={active.length} />
-        <Stat label="Получено оплат" value={money(income)} />
-        <Stat label="Расходы" value={money(costs)} />
-        <Stat label="Остаток" value={money(income - costs)} />
+        <Stat dark={dark} label="Активные ученики" value={active.length} />
+        <Stat dark={dark} label="Получено оплат" value={money(income)} />
+        <Stat dark={dark} label="Расходы" value={money(costs)} />
+        <Stat dark={dark} label="Остаток" value={money(income - costs)} />
       </View>
-      <View style={styles.debtCard}>
-        <Text style={styles.debtTitle}>Общая задолженность учеников</Text>
+      <View style={[styles.debtCard, dark && {backgroundColor:'#1b1d22',borderWidth:1,borderColor:'#30343b'}]}>
+        <Text style={[styles.debtTitle, dark && {color:'#f8fafc'}]}>Общая задолженность учеников</Text>
         <Text style={styles.debtTotal}>{money(totalDebt)}</Text>
-        <Text style={styles.debtHint}>Сумма долга по всем активным ученикам</Text>
+        <Text style={[styles.debtHint, dark && {color:'#a1a1aa'}]}>Сумма долга по всем активным ученикам</Text>
       </View>
-      <Text style={styles.note}>Данные сохраняются на этом устройстве. Облачная синхронизация пока не настроена.</Text>
+      <Text style={[styles.note, dark && {color:'#a1a1aa'}]}>Данные сохраняются на этом устройстве. Облачная синхронизация пока не настроена.</Text>
     </ScrollView>
   );
 }

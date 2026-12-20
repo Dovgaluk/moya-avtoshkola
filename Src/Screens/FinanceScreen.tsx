@@ -9,6 +9,7 @@ import {
   View,
 } from 'react-native';
 import { Expense, Payment, Student } from '../types';
+import DatePickerField from '../Components/DatePickerField';
 
 type Props = {
   mode: 'cash' | 'expenses';
@@ -44,6 +45,7 @@ export default function FinanceScreen({
   const dark = theme === 'dark';
   const isCash = mode === 'cash';
   const [date, setDate] = useState(today());
+  const [from,setFrom]=useState(today());const [to,setTo]=useState(today());
   const [amount, setAmount] = useState('');
   const [studentId, setStudentId] = useState('');
   const selectedStudent = students.find((student) => student.id === studentId && !student.archived);
@@ -52,8 +54,8 @@ export default function FinanceScreen({
   const [note, setNote] = useState('');
 
   const list = useMemo(
-    () => (isCash ? payments.filter((item) => item.date === date) : expenses.filter((item) => item.date === date)),
-    [isCash, payments, expenses, date],
+    () => (isCash ? payments.filter((item) => item.date >= from && item.date <= to) : expenses.filter((item) => item.date >= from && item.date <= to)),
+    [isCash, payments, expenses, from, to],
   );
   const total = list.reduce((sum, item) => sum + item.amount, 0);
 
@@ -116,8 +118,7 @@ export default function FinanceScreen({
     <View style={[styles.screen,dark&&{backgroundColor:'#101114'}]}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content} automaticallyAdjustKeyboardInsets>
         <Text style={[styles.title,dark&&{color:'#f8fafc'}]}>{isCash ? 'Касса' : 'Расходы'}</Text>
-        <Text style={[styles.label,dark&&{color:'#cbd5e1'}]}>Дата (ГГГГ-ММ-ДД)</Text>
-        <TextInput value={date} onChangeText={setDate} style={[styles.input,dark&&{backgroundColor:'#1b1d22',borderColor:'#30343b',color:'#f8fafc'}]} placeholder="2026-12-17" />
+        <Text style={[styles.label,dark&&{color:'#cbd5e1'}]}>Период для просмотра</Text><View style={styles.rangeRow}><TouchableOpacity onPress={()=>{setFrom(today());setTo(today())}} style={styles.rangeChip}><Text style={styles.rangeChipText}>Сегодня</Text></TouchableOpacity><TouchableOpacity onPress={()=>{const d=new Date();const a=new Date(d);a.setDate(d.getDate()-((d.getDay()+6)%7));setFrom(`${a.getFullYear()}-${String(a.getMonth()+1).padStart(2,'0')}-${String(a.getDate()).padStart(2,'0')}`);setTo(today())}} style={styles.rangeChip}><Text style={styles.rangeChipText}>Неделя</Text></TouchableOpacity><TouchableOpacity onPress={()=>{const d=new Date();setFrom(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-01`);setTo(today())}} style={styles.rangeChip}><Text style={styles.rangeChipText}>Месяц</Text></TouchableOpacity></View><DatePickerField label="С" value={from} onChange={setFrom} dark={dark}/><DatePickerField label="По" value={to} onChange={setTo} dark={dark}/><DatePickerField label="Дата новой операции" value={date} onChange={setDate} dark={dark}/>
         <View style={[styles.totalCard,dark&&{backgroundColor:'#24262c',borderWidth:1,borderColor:'#3b4049'}]}>
           <Text style={[styles.totalLabel,dark&&{color:'#facc15'}]}>{isCash ? 'Получено за выбранную дату' : 'Потрачено за выбранную дату'}</Text>
           <Text style={[styles.total,dark&&{color:'#f8fafc'}]}>{total.toLocaleString('ru-RU')} ₽</Text>
@@ -159,13 +160,13 @@ export default function FinanceScreen({
           </TouchableOpacity>
         </View>
 
-        <Text style={[styles.sectionTitle,dark&&{color:'#f8fafc'}]}>Записи за {date}</Text>
+        <Text style={[styles.sectionTitle,dark&&{color:'#f8fafc'}]}>Записи за период {from.split('-').reverse().join('.')} — {to.split('-').reverse().join('.')}</Text>
         {list.map((item) => (
           <View key={item.id} style={[styles.row,dark&&{backgroundColor:'#1b1d22',borderWidth:1,borderColor:'#30343b'}]}>
             <View style={styles.rowInfo}>
               <Text style={[styles.rowTitle,dark&&{color:'#f8fafc'}]}>{isCash ? (item as Payment).studentName : (item as Expense).category}</Text>
               {!!item.note && <Text style={[styles.rowNote,dark&&{color:'#a1a1aa'}]}>{item.note}</Text>}
-              <Text style={styles.rowDate}>{item.date}</Text>
+              <Text style={styles.rowDate}>{item.date.split('-').reverse().join('.')}</Text>
             </View>
             <View style={styles.rowRight}>
               <Text style={[styles.rowAmount,dark&&{color:'#f8fafc'}]}>{item.amount.toLocaleString('ru-RU')} ₽</Text>
@@ -183,6 +184,7 @@ export default function FinanceScreen({
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
+  rangeRow:{flexDirection:'row',gap:7,marginTop:5},rangeChip:{backgroundColor:'#302a18',paddingVertical:8,paddingHorizontal:12,borderRadius:9},rangeChipText:{color:'#facc15',fontWeight:'800',fontSize:12},
   content: { padding: 16, paddingBottom: 28 },
   title: { fontSize: 25, fontWeight: '800', color: '#1f2937', marginBottom: 14 },
   label: { color: '#475569', fontWeight: '600', marginBottom: 6, marginTop: 8 },

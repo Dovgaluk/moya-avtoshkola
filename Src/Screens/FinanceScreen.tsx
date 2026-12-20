@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   Alert,
+  Modal,
   ScrollView,
   StyleSheet,
   Text,
@@ -10,6 +11,7 @@ import {
 } from 'react-native';
 import { Expense, Payment, Student } from '../types';
 import DatePickerField from '../Components/DatePickerField';
+import { exportExcel, exportWord } from '../Lib/export';
 
 type Props = {
   mode: 'cash' | 'expenses';
@@ -52,6 +54,8 @@ export default function FinanceScreen({
   const studentName = selectedStudent?.fullName || ''; 
   const [category, setCategory] = useState(expenseCategories[0]);
   const [note, setNote] = useState('');
+  const [paymentModal,setPaymentModal]=useState(false);
+  const [paymentMethod,setPaymentMethod]=useState('Наличные');
 
   const list = useMemo(
     () => (isCash ? payments.filter((item) => item.date >= from && item.date <= to) : expenses.filter((item) => item.date >= from && item.date <= to)),
@@ -118,54 +122,33 @@ export default function FinanceScreen({
     <View style={[styles.screen,dark&&{backgroundColor:'#101114'}]}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content} automaticallyAdjustKeyboardInsets>
         <Text style={[styles.title,dark&&{color:'#f8fafc'}]}>{isCash ? 'Касса' : 'Расходы'}</Text>
-        <Text style={[styles.label,dark&&{color:'#cbd5e1'}]}>Период для просмотра</Text><View style={styles.rangeRow}><TouchableOpacity onPress={()=>{setFrom(today());setTo(today())}} style={styles.rangeChip}><Text style={styles.rangeChipText}>Сегодня</Text></TouchableOpacity><TouchableOpacity onPress={()=>{const d=new Date();const a=new Date(d);a.setDate(d.getDate()-((d.getDay()+6)%7));setFrom(`${a.getFullYear()}-${String(a.getMonth()+1).padStart(2,'0')}-${String(a.getDate()).padStart(2,'0')}`);setTo(today())}} style={styles.rangeChip}><Text style={styles.rangeChipText}>Неделя</Text></TouchableOpacity><TouchableOpacity onPress={()=>{const d=new Date();setFrom(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-01`);setTo(today())}} style={styles.rangeChip}><Text style={styles.rangeChipText}>Месяц</Text></TouchableOpacity></View><DatePickerField label="С" value={from} onChange={setFrom} dark={dark}/><DatePickerField label="По" value={to} onChange={setTo} dark={dark}/><DatePickerField label="Дата новой операции" value={date} onChange={setDate} dark={dark}/>
+        <Text style={[styles.label,dark&&{color:'#cbd5e1'}]}>Период для просмотра</Text><View style={styles.rangeRow}><TouchableOpacity onPress={()=>{setFrom(today());setTo(today())}} style={styles.rangeChip}><Text style={styles.rangeChipText}>Сегодня</Text></TouchableOpacity><TouchableOpacity onPress={()=>{const d=new Date();const a=new Date(d);a.setDate(d.getDate()-((d.getDay()+6)%7));setFrom(`${a.getFullYear()}-${String(a.getMonth()+1).padStart(2,'0')}-${String(a.getDate()).padStart(2,'0')}`);setTo(today())}} style={styles.rangeChip}><Text style={styles.rangeChipText}>Неделя</Text></TouchableOpacity><TouchableOpacity onPress={()=>{const d=new Date();setFrom(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-01`);setTo(today())}} style={styles.rangeChip}><Text style={styles.rangeChipText}>Месяц</Text></TouchableOpacity></View><DatePickerField label="С" value={from} onChange={setFrom} dark={dark}/><DatePickerField label="По" value={to} onChange={setTo} dark={dark}/>{!isCash&&<DatePickerField label="Дата нового расхода" value={date} onChange={setDate} dark={dark}/>}
         <View style={[styles.totalCard,dark&&{backgroundColor:'#24262c',borderWidth:1,borderColor:'#3b4049'}]}>
           <Text style={[styles.totalLabel,dark&&{color:'#facc15'}]}>{isCash ? 'Получено за выбранную дату' : 'Потрачено за выбранную дату'}</Text>
           <Text style={[styles.total,dark&&{color:'#f8fafc'}]}>{total.toLocaleString('ru-RU')} ₽</Text>
         </View>
 
-        <View style={[styles.form,dark&&{backgroundColor:'#1b1d22',borderWidth:1,borderColor:'#30343b'}]}>
-          <Text style={[styles.formTitle,dark&&{color:'#f8fafc'}]}>{isCash ? 'Добавить оплату' : 'Добавить расход'}</Text>
-          {isCash ? (
-            <>
-              <Text style={[styles.label,dark&&{color:'#cbd5e1'}]}>ФИО ученика</Text>
-              <View style={styles.studentPicker}>
-                {students.filter((student) => !student.archived).map((student) => (
-                  <TouchableOpacity key={student.id} onPress={() => setStudentId(student.id)} style={[styles.studentChoice, studentId === student.id && styles.studentChoiceActive]}>
-                    <Text style={[styles.studentChoiceText, studentId === student.id && styles.studentChoiceTextActive]}>{student.fullName}</Text>
-                  </TouchableOpacity>
-                ))}
-                {students.filter((student) => !student.archived).length === 0 && <Text style={styles.empty}>Сначала добавьте ученика в разделе «Ученики».</Text>}
-              </View>
-              {!!selectedStudent && <Text style={styles.selectedStudent}>Выбран: {selectedStudent.fullName}</Text>}
-            </>
-          ) : (
-            <>
-              <Text style={[styles.label,dark&&{color:'#cbd5e1'}]}>Категория расхода</Text>
-              <View style={styles.categories}>
-                {expenseCategories.map((item) => (
-                  <TouchableOpacity key={item} onPress={() => setCategory(item)} style={[styles.category, category === item && styles.categoryActive]}>
-                    <Text style={[styles.categoryText, category === item && styles.categoryTextActive]}>{item}</Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            </>
-          )}
+        <View style={{flexDirection:'row',gap:8,marginTop:10}}><TouchableOpacity style={[styles.saveButton,{flex:1}]} onPress={()=>exportExcel(isCash?'Отчёт по кассе':'Отчёт по расходам',`${from} — ${to}`,list.map(item=>isCash?({'Дата':item.date,'Ученик':(item as Payment).studentName,'Способ':(item as Payment).method||'','Сумма':item.amount,'Комментарий':item.note}):({'Дата':item.date,'Категория':(item as Expense).category,'Сумма':item.amount,'Комментарий':item.note})),{Всего:`${total} ₽`,Записей:list.length}).catch(()=>Alert.alert('Ошибка','Не удалось сформировать Excel-файл.'))}><Text style={styles.saveText}>Excel</Text></TouchableOpacity><TouchableOpacity style={[styles.saveButton,{flex:1,backgroundColor:'#303640'}]} onPress={()=>exportWord(isCash?'Отчёт по кассе':'Отчёт по расходам',`${from} — ${to}`,list.map(item=>isCash?({'Дата':item.date,'Ученик':(item as Payment).studentName,'Способ':(item as Payment).method||'','Сумма':item.amount,'Комментарий':item.note}):({'Дата':item.date,'Категория':(item as Expense).category,'Сумма':item.amount,'Комментарий':item.note})),{Всего:`${total} ₽`,Записей:list.length}).catch(()=>Alert.alert('Ошибка','Не удалось сформировать Word-файл.'))}><Text style={styles.saveText}>Word</Text></TouchableOpacity></View>
+
+        {isCash ? <TouchableOpacity style={styles.saveButton} onPress={()=>{setDate(today());setAmount('');setNote('');setStudentId('');setPaymentMethod('Наличные');setPaymentModal(true)}}><Text style={styles.saveText}>＋ Добавить оплату</Text></TouchableOpacity> : <View style={[styles.form,dark&&{backgroundColor:'#1b1d22',borderWidth:1,borderColor:'#30343b'}]}>
+          <Text style={[styles.formTitle,dark&&{color:'#f8fafc'}]}>Добавить расход</Text>
+          <Text style={[styles.label,dark&&{color:'#cbd5e1'}]}>Категория расхода</Text>
+          <View style={styles.categories}>{expenseCategories.map((item) => (<TouchableOpacity key={item} onPress={() => setCategory(item)} style={[styles.category, category === item && styles.categoryActive]}><Text style={[styles.categoryText, category === item && styles.categoryTextActive]}>{item}</Text></TouchableOpacity>))}</View>
           <Text style={[styles.label,dark&&{color:'#cbd5e1'}]}>Сумма, ₽</Text>
           <TextInput value={amount} onChangeText={setAmount} style={[styles.input,dark&&{backgroundColor:'#1b1d22',borderColor:'#30343b',color:'#f8fafc'}]} placeholder="Например, 1500" keyboardType="decimal-pad" />
           <Text style={[styles.label,dark&&{color:'#cbd5e1'}]}>Комментарий (необязательно)</Text>
           <TextInput value={note} onChangeText={setNote} style={[styles.input,dark&&{backgroundColor:'#1b1d22',borderColor:'#30343b',color:'#f8fafc'}]} placeholder="Комментарий" />
-          <TouchableOpacity style={styles.saveButton} onPress={save}>
-            <Text style={styles.saveText}>{isCash ? 'Сохранить оплату' : 'Сохранить расход'}</Text>
-          </TouchableOpacity>
-        </View>
+          <TouchableOpacity style={styles.saveButton} onPress={save}><Text style={styles.saveText}>Сохранить расход</Text></TouchableOpacity>
+        </View>}
+
+        <Modal visible={paymentModal} transparent animationType="slide" onRequestClose={()=>setPaymentModal(false)}><View style={{flex:1,backgroundColor:'rgba(0,0,0,0.72)',justifyContent:'center',padding:14}}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{flexGrow:1,justifyContent:'center'}}><View style={[styles.form,dark&&{backgroundColor:'#1b1d22',borderWidth:1,borderColor:'#facc15'}]}><Text style={[styles.formTitle,dark&&{color:'#f8fafc'}]}>Новая оплата</Text><Text style={[styles.label,dark&&{color:'#cbd5e1'}]}>Ученик</Text><ScrollView style={{maxHeight:180}}>{students.filter(st=>!st.archived).map(st=><TouchableOpacity key={st.id} onPress={()=>setStudentId(st.id)} style={[styles.studentChoice,studentId===st.id&&styles.studentChoiceActive,{marginBottom:6}]}><Text style={[styles.studentChoiceText,studentId===st.id&&styles.studentChoiceTextActive]}>{st.fullName}</Text></TouchableOpacity>)}</ScrollView><DatePickerField label="Дата оплаты" value={date} onChange={setDate} dark={dark}/><Text style={[styles.label,dark&&{color:'#cbd5e1'}]}>Сумма, ₽</Text><TextInput value={amount} onChangeText={setAmount} style={[styles.input,dark&&{backgroundColor:'#24262c',borderColor:'#3b4049',color:'#f8fafc'}]} placeholder="Например, 5000" keyboardType="decimal-pad"/><Text style={[styles.label,dark&&{color:'#cbd5e1'}]}>Способ оплаты</Text><View style={styles.categories}>{['Наличные','Перевод','Карта','Другое'].map(x=><TouchableOpacity key={x} onPress={()=>setPaymentMethod(x)} style={[styles.category,paymentMethod===x&&styles.categoryActive]}><Text style={[styles.categoryText,paymentMethod===x&&styles.categoryTextActive]}>{x}</Text></TouchableOpacity>)}</View><Text style={[styles.label,dark&&{color:'#cbd5e1'}]}>Комментарий (необязательно)</Text><TextInput value={note} onChangeText={setNote} style={[styles.input,dark&&{backgroundColor:'#24262c',borderColor:'#3b4049',color:'#f8fafc'}]} placeholder="Комментарий"/><TouchableOpacity style={styles.saveButton} onPress={()=>{const value=Number(amount.replace(',','.'));const student=students.find(x=>x.id===studentId&&!x.archived);if(!student){Alert.alert('Выберите ученика','Выберите ученика из списка.');return}if(!Number.isFinite(value)||value<=0){Alert.alert('Проверьте сумму','Введите сумму больше нуля.');return}const payment:Payment={id:`${Date.now()}-${Math.random().toString(36).slice(2,7)}`,date,studentName:student.fullName,studentId:student.id,amount:value,note:note.trim(),method:paymentMethod};onPaymentsChange([payment,...payments]);onStudentsChange(students.map(st=>st.id===student.id?{...st,paid:Math.max(0,Number(st.paid||0))+value}:st));setPaymentModal(false);Alert.alert('Сохранено','Оплата добавлена в карточку ученика и кассу.')}}><Text style={styles.saveText}>Сохранить оплату</Text></TouchableOpacity><TouchableOpacity style={[styles.saveButton,{backgroundColor:'#303640'}]} onPress={()=>setPaymentModal(false)}><Text style={styles.saveText}>Отмена</Text></TouchableOpacity></View></ScrollView></View></Modal>
 
         <Text style={[styles.sectionTitle,dark&&{color:'#f8fafc'}]}>Записи за период {from.split('-').reverse().join('.')} — {to.split('-').reverse().join('.')}</Text>
         {list.map((item) => (
           <View key={item.id} style={[styles.row,dark&&{backgroundColor:'#1b1d22',borderWidth:1,borderColor:'#30343b'}]}>
             <View style={styles.rowInfo}>
               <Text style={[styles.rowTitle,dark&&{color:'#f8fafc'}]}>{isCash ? (item as Payment).studentName : (item as Expense).category}</Text>
-              {!!item.note && <Text style={[styles.rowNote,dark&&{color:'#a1a1aa'}]}>{item.note}</Text>}
+              {isCash&&!!(item as Payment).method&&<Text style={[styles.rowNote,dark&&{color:'#a1a1aa'}]}>{(item as Payment).method}</Text>}{!!item.note && <Text style={[styles.rowNote,dark&&{color:'#a1a1aa'}]}>{item.note}</Text>}
               <Text style={styles.rowDate}>{item.date.split('-').reverse().join('.')}</Text>
             </View>
             <View style={styles.rowRight}>

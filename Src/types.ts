@@ -4,7 +4,7 @@ export type Student = {
   category: string; comment: string; instructorId?: string; methodistId?: string; photoUri?: string; group?: string; startDate?: string; endDate?: string;
 };
 export type Expense = { id: string; date: string; category: string; amount: number; note: string };
-export type Payment = { id: string; date: string; studentName: string; amount: number; note: string; studentId?: string };
+export type Payment = { id: string; date: string; studentName: string; amount: number; note: string; studentId?: string; method?: string };
 export type Instructor = { id: string; fullName: string; phone: string; car: string; plate: string; description: string; vehicleId?: string; vehicleIds?: string[]; photoUri?: string };
 export type Methodist = { id: string; fullName: string; phone: string; address: string; room: string; description: string; photoUri?: string };
 export type Vehicle = { id: string; name: string; plate: string; instructorId?: string; mileage: number; nextServiceMileage: number; serviceDate: string; notes: string; transmission?: 'Механическая'|'Автоматическая'; photoUri?: string };

@@ -49,8 +49,10 @@ export default function CalendarScreen({students,appointments,onAppointmentsChan
     setStudentId(activeStudents[0]?.id||'');
   };
   const time=`${pad(hour)}:${pad(minute)}`;
+  const isPast=(date:string,t:string)=>new Date(`${date}T${t}:00`).getTime()<=Date.now();
   const save=()=>{
     if(!editing)return;
+    if(isPast(editing.date,time)){Alert.alert('Прошедшее время недоступно','Инструктор не может создавать или переносить свободное время на прошедшую дату или время.');return;}
     if(workSlots.some(x=>x.instructorId===instructorId&&x.date===editing.date&&x.time===time&&x.id!==editing.id)){Alert.alert('Время уже добавлено','Выберите другое время.');return;}
     if(isNew) onWorkSlotsChange([...workSlots,{id:makeId(),instructorId,date:editing.date,time}]);
     else {
@@ -69,6 +71,7 @@ export default function CalendarScreen({students,appointments,onAppointmentsChan
   };
   const book=()=>{
     if(!editing)return;
+    if(isPast(editing.date,time)){Alert.alert('Запись запрещена','Нельзя записать ученика на прошедшую дату или время.');return;}
     const student=activeStudents.find(x=>x.id===studentId);
     if(!student){Alert.alert('Выберите ученика','Сначала добавьте ученика.');return;}
     if(appointments.some(a=>a.date===editing.date&&a.time===time&&a.instructorId===instructorId&&a.status!=='Отменено')){Alert.alert('Время занято','На это время уже есть запись.');return;}
@@ -82,7 +85,7 @@ export default function CalendarScreen({students,appointments,onAppointmentsChan
     Alert.alert('Отменить запись?',`Ученик: ${a.studentName}`,[{text:'Назад',style:'cancel'},{text:'Отменить запись',style:'destructive',onPress:()=>onAppointmentsChange(appointments.map(x=>x.id===a.id?{...x,status:'Отменено'}:x))}]);
   };
   const copy=(from:string,to:string)=>{
-    const source=workSlots.filter(x=>x.instructorId===instructorId&&x.date===from);
+    const source=workSlots.filter(x=>x.instructorId===instructorId&&x.date===from&&!isPast(to,x.time));
     if(!source.length){Alert.alert('Нет времени','В этом дне пока нет слотов.');return;}
     onWorkSlotsChange([...workSlots.filter(x=>!(x.instructorId===instructorId&&x.date===to)),...source.map(x=>({id:makeId(),instructorId,date:to,time:x.time}))]);
   };
@@ -91,7 +94,7 @@ export default function CalendarScreen({students,appointments,onAppointmentsChan
     days.forEach(target=>{
       const sourceDate=new Date(`${target}T12:00:00`);sourceDate.setDate(sourceDate.getDate()-7);
       const sourceKey=dateKey(sourceDate);
-      const source=workSlots.filter(x=>x.instructorId===instructorId&&x.date===sourceKey&&!appointments.some(a=>a.instructorId===instructorId&&a.date===sourceKey&&a.time===x.time&&a.status!=='Отменено'));
+      const source=workSlots.filter(x=>x.instructorId===instructorId&&x.date===sourceKey&&!isPast(target,x.time)&&!appointments.some(a=>a.instructorId===instructorId&&a.date===sourceKey&&a.time===x.time&&a.status!=='Отменено'));
       const targetSlots=workSlots.filter(x=>x.instructorId===instructorId&&x.date===target);
       const targetBooked=appointments.filter(a=>a.instructorId===instructorId&&a.date===target&&a.status!=='Отменено');
       source.forEach(slot=>{

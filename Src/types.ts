@@ -2,20 +2,19 @@ export type Student = {
   id: string; fullName: string; phone: string; packageLessons: number;
   drivenHours: number; archived: boolean; paid: number; price: number;
   category: string; comment: string; instructorId?: string; methodistId?: string;
-  group?: string; startDate?: string; endDate?: string; photoUri?: string;
 };
 export type Expense = { id: string; date: string; category: string; amount: number; note: string };
 export type Payment = { id: string; date: string; studentName: string; amount: number; note: string; studentId?: string };
-export type Instructor = { id: string; fullName: string; phone: string; car: string; plate: string; description: string; vehicleId?: string; photoUri?: string };
+export type Instructor = { id: string; fullName: string; phone: string; car: string; plate: string; description: string; vehicleId?: string; vehicleIds?: string[]; photoUri?: string };
 export type Methodist = { id: string; fullName: string; phone: string; address: string; room: string; description: string; photoUri?: string };
-export type Vehicle = { id: string; name: string; plate: string; instructorId?: string; mileage: number; nextServiceMileage: number; serviceDate: string; notes: string; photoUri?: string };
+export type Vehicle = { id: string; name: string; plate: string; instructorId?: string; mileage: number; nextServiceMileage: number; serviceDate: string; notes: string; transmission?: 'Механическая'|'Автоматическая'; photoUri?: string };
 export type SchoolRecord = { id: string; kind: 'Документ' | 'Экзамен'; title: string; studentId?: string; date: string; status: string; note: string };
 export type ChatMessage = { id: string; chatId: string; sender: string; text: string; date: string; imageUri?: string };
 export type WorkSlot = { id: string; instructorId: string; date: string; time: string };
 export type Appointment = {
   id: string; date: string; time: string; duration: number; studentId: string;
   studentName: string; status: 'Запланировано' | 'Проведено' | 'Отменено'; note: string;
-  instructorId?: string;
+  instructorId?: string; lessonDeducted?: boolean; completedAt?: string;
 };
 export type DailyCash = { date: string; openingBalance: number };
 export type AppData = {

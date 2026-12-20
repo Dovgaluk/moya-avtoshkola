@@ -2,6 +2,9 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   Linking,
+  Modal,
+  KeyboardAvoidingView,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -20,7 +23,9 @@ type Props = {
 
 const formatPhoneInput = (value: string) => {
   let digits = value.replace(/\D/g, '');
-  if (digits.startsWith('7') || digits.startsWith('8')) digits = digits.slice(1);
+  // Убираем код страны только когда введён полный 11-значный номер.
+  // Не удаляем первую цифру у короткого ввода (например, пользователь начал с 8).
+  if (digits.length > 10 && (digits.startsWith('7') || digits.startsWith('8'))) digits = digits.slice(1);
   digits = digits.slice(0, 10);
   if (!digits) return '';
   let result = '+7';
@@ -175,7 +180,8 @@ export default function StudentsScreen({ students, onStudentsChange, instructors
   };
 
   return (
-    <View style={[styles.screen,dark&&{backgroundColor:'#101114'}]}>
+    <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':'height'} keyboardVerticalOffset={Platform.OS==='ios'?72:18}>
+    <View style={[styles.screen,dark&&{backgroundColor:'#101216'}]}>
       <Text style={[styles.title,dark&&{color:'#f8fafc'}]}>Ученики</Text>
       <TextInput
         value={query}
@@ -192,8 +198,44 @@ export default function StudentsScreen({ students, onStudentsChange, instructors
         </TouchableOpacity>
       </View>
 
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.list}>
-        {showForm && (
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.list} automaticallyAdjustKeyboardInsets={true}>
+
+
+        {filtered.map((student) => {
+          const usedLessons = Math.floor(student.drivenHours / 2);
+          const remaining = Math.max(0, student.packageLessons - usedLessons);
+          const debt = Math.max(0, student.price - student.paid);
+          return (
+            <View key={student.id} style={[styles.card,dark&&{backgroundColor:'#1b1d22',borderWidth:1,borderColor:'#30343b'}]}>
+              <Text style={[styles.name,dark&&{color:'#f8fafc'}]}>{student.fullName}</Text>
+              <TouchableOpacity disabled={!student.phone} onPress={() => Linking.openURL(`tel:${phoneForDial(student.phone)}`)}><Text style={styles.phone}>{phoneForDisplay(student.phone)}</Text></TouchableOpacity>
+              <Text style={[styles.muted,dark&&{color:'#a1a1aa'}]}>Категория: {student.category || '—'}</Text>
+              <Text style={styles.remaining}>Осталось занятий: {remaining} из {student.packageLessons}</Text>
+              <Text style={[styles.muted,dark&&{color:'#a1a1aa'}]}>Проведено часов: {student.drivenHours} · Долг: {debt.toLocaleString('ru-RU')} ₽</Text>
+              <Text style={[styles.muted,dark&&{color:'#a1a1aa'}]}>Инструктор: {instructors.find((x) => x.id === student.instructorId)?.fullName || 'Не назначен'}</Text>
+              {!!student.comment && <Text style={[styles.commentText,dark&&{color:'#cbd5e1'}]}>{student.comment}</Text>}
+              <View style={styles.toolbar}>
+                <TouchableOpacity style={styles.secondaryButton} onPress={() => startEdit(student)}>
+                  <Text style={styles.secondaryButtonText}>Изменить</Text>
+                </TouchableOpacity>
+                {!showArchived && (
+                  <TouchableOpacity style={styles.secondaryButton} onPress={() => addHours(student)}>
+                    <Text style={styles.secondaryButtonText}>Занятие +2 часа</Text>
+                  </TouchableOpacity>
+                )}
+                <TouchableOpacity style={styles.secondaryButton} onPress={() => toggleArchive(student)}>
+                  <Text style={styles.secondaryButtonText}>{student.archived ? 'Вернуть' : 'В архив'}</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          );
+        })}
+        {filtered.length === 0 && <Text style={[styles.empty,dark&&{color:'#a1a1aa'}]}>Учеников пока нет.</Text>}
+      </ScrollView>
+      <Modal visible={showForm} transparent animationType="slide" onRequestClose={() => setShowForm(false)}>
+        <View style={styles.modalOverlay}>
+          <KeyboardAvoidingView behavior={Platform.OS==='ios'?'padding':'height'} style={styles.modalKeyboard}>
+            <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.modalScroll}>
           <View style={[styles.formCard,dark&&{backgroundColor:'#1b1d22',borderWidth:1,borderColor:'#30343b'}]}>
             <Text style={[styles.formTitle,dark&&{color:'#f8fafc'}]}>{editingId ? 'Редактировать ученика' : 'Новый ученик'}</Text>
             <Text style={[styles.fieldLabel,dark&&{color:'#cbd5e1'}]}>ФИО ученика *</Text>
@@ -228,70 +270,45 @@ export default function StudentsScreen({ students, onStudentsChange, instructors
               </TouchableOpacity>
             </View>
           </View>
-        )}
-
-        {filtered.map((student) => {
-          const usedLessons = Math.floor(student.drivenHours / 2);
-          const remaining = Math.max(0, student.packageLessons - usedLessons);
-          const debt = Math.max(0, student.price - student.paid);
-          return (
-            <View key={student.id} style={[styles.card,dark&&{backgroundColor:'#1b1d22',borderWidth:1,borderColor:'#30343b'}]}>
-              <Text style={[styles.name,dark&&{color:'#f8fafc'}]}>{student.fullName}</Text>
-              <TouchableOpacity disabled={!student.phone} onPress={() => Linking.openURL(`tel:${phoneForDial(student.phone)}`)}><Text style={styles.phone}>{phoneForDisplay(student.phone)}</Text></TouchableOpacity>
-              <Text style={[styles.muted,dark&&{color:'#a1a1aa'}]}>Категория: {student.category || '—'}</Text>
-              <Text style={styles.remaining}>Осталось занятий: {remaining} из {student.packageLessons}</Text>
-              <Text style={[styles.muted,dark&&{color:'#a1a1aa'}]}>Проведено часов: {student.drivenHours} · Долг: {debt.toLocaleString('ru-RU')} ₽</Text>
-              <Text style={[styles.muted,dark&&{color:'#a1a1aa'}]}>Инструктор: {instructors.find((x) => x.id === student.instructorId)?.fullName || 'Не назначен'}</Text>
-              {!!student.comment && <Text style={[styles.commentText,dark&&{color:'#cbd5e1'}]}>{student.comment}</Text>}
-              <View style={styles.toolbar}>
-                <TouchableOpacity style={styles.secondaryButton} onPress={() => startEdit(student)}>
-                  <Text style={styles.secondaryButtonText}>Изменить</Text>
-                </TouchableOpacity>
-                {!showArchived && (
-                  <TouchableOpacity style={styles.secondaryButton} onPress={() => addHours(student)}>
-                    <Text style={styles.secondaryButtonText}>Занятие +2 часа</Text>
-                  </TouchableOpacity>
-                )}
-                <TouchableOpacity style={styles.secondaryButton} onPress={() => toggleArchive(student)}>
-                  <Text style={styles.secondaryButtonText}>{student.archived ? 'Вернуть' : 'В архив'}</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          );
-        })}
-        {filtered.length === 0 && <Text style={[styles.empty,dark&&{color:'#a1a1aa'}]}>Учеников пока нет.</Text>}
-      </ScrollView>
+            </ScrollView>
+          </KeyboardAvoidingView>
+        </View>
+      </Modal>
     </View>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, padding: 16 },
-  title: { fontSize: 25, fontWeight: '800', color: '#1f2937', marginBottom: 12 },
-  search: { backgroundColor: '#fff', borderRadius: 12, padding: 13, marginBottom: 10 },
+  screen: { flex: 1, padding: 16, backgroundColor: '#101216' },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.72)', justifyContent: 'center', padding: 12 },
+  modalKeyboard: { maxHeight: '94%' },
+  modalScroll: { flexGrow: 1, justifyContent: 'center' },
+  title: { fontSize: 27, fontWeight: '900', letterSpacing: -0.5, color: '#f8fafc', marginBottom: 14 },
+  search: { backgroundColor: '#1b2028', color: '#f8fafc', borderWidth: 1, borderColor: '#343b46', borderRadius: 15, padding: 14, marginBottom: 12 },
   toolbar: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginBottom: 8 },
-  primaryButton: { backgroundColor: '#dc2626', paddingVertical: 11, paddingHorizontal: 14, borderRadius: 10 },
-  primaryButtonText: { color: '#fff', fontWeight: '700' },
-  secondaryButton: { backgroundColor: '#e2e8f0', paddingVertical: 10, paddingHorizontal: 12, borderRadius: 10 },
-  secondaryButtonText: { color: '#1e293b', fontWeight: '600' },
+  primaryButton: { backgroundColor: '#facc15', paddingVertical: 13, paddingHorizontal: 16, borderRadius: 13 },
+  primaryButtonText: { color: '#171717', fontWeight: '900' },
+  secondaryButton: { backgroundColor: '#292f39', borderWidth: 1, borderColor: '#414957', paddingVertical: 11, paddingHorizontal: 13, borderRadius: 12 },
+  secondaryButtonText: { color: '#e5e7eb', fontWeight: '700' },
   list: { paddingBottom: 24 },
-  formCard: { backgroundColor: '#fff1f2', borderRadius: 14, padding: 13, marginBottom: 12, gap: 8 },
-  formTitle: { fontSize: 18, fontWeight: '800', color: '#1f2937' },
-  fieldLabel: { color: '#334155', fontWeight: '700', marginTop: 4, marginBottom: -3 },
-  phone: { color: '#ef4444', fontWeight: '700', marginTop: 5 },
-  input: { backgroundColor: '#fff', borderRadius: 9, padding: 11, borderWidth: 1, borderColor: '#fee2e2' },
+  formCard: { backgroundColor: '#1b2028', borderColor: '#facc15', borderWidth: 1, borderRadius: 20, padding: 16, marginBottom: 14, gap: 9 },
+  formTitle: { fontSize: 20, fontWeight: '900', color: '#f8fafc' },
+  fieldLabel: { color: '#cbd5e1', fontWeight: '800', marginTop: 5, marginBottom: -2 },
+  phone: { color: '#facc15', fontWeight: '800', marginTop: 6 },
+  input: { backgroundColor: '#252b35', color: '#f8fafc', borderRadius: 12, padding: 12, borderWidth: 1, borderColor: '#424b59' },
   twoColumns: { flexDirection: 'row', gap: 8 },
   half: { flex: 1, minWidth: 0 },
   comment: { minHeight: 65, textAlignVertical: 'top' },
-  card: { backgroundColor: '#fff', padding: 14, borderRadius: 13, marginBottom: 10 },
-  name: { fontSize: 17, fontWeight: '700', color: '#1f2937' },
-  muted: { color: '#64748b', marginTop: 5 },
-  remaining: { color: '#166534', fontWeight: '700', marginTop: 9 },
+  card: { backgroundColor: '#1b2028', borderWidth: 1, borderColor: '#343b46', padding: 17, borderRadius: 19, marginBottom: 12 },
+  name: { fontSize: 18, fontWeight: '900', color: '#f8fafc' },
+  muted: { color: '#aab4c2', marginTop: 6 },
+  remaining: { color: '#facc15', fontWeight: '900', marginTop: 10 },
   commentText: { color: '#475569', marginTop: 8 },
   empty: { color: '#64748b', textAlign: 'center', padding: 20 },
   assignmentLabel: { color: '#334155', fontWeight: '700', marginTop: 4 },
   assignmentRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
-  assignmentChip: { backgroundColor: '#e2e8f0', borderRadius: 9, paddingVertical: 8, paddingHorizontal: 10 },
-  assignmentChipActive: { backgroundColor: '#fecaca', borderWidth: 1, borderColor: '#ef4444' },
-  assignmentText: { color: '#1e293b', fontWeight: '600', fontSize: 12 },
+  assignmentChip: { backgroundColor: '#292f39', borderRadius: 11, paddingVertical: 9, paddingHorizontal: 11 },
+  assignmentChipActive: { backgroundColor: '#3a3218', borderWidth: 1, borderColor: '#facc15' },
+  assignmentText: { color: '#f8fafc', fontWeight: '700', fontSize: 12 },
 });

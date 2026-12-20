@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import {
   Alert,
+  KeyboardAvoidingView,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -9,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import { Expense, Payment, Student } from '../types';
+import { dateInputToISO, dateInputDisplay, displayDate } from '../Lib/format';
 
 type Props = {
   mode: 'cash' | 'expenses';
@@ -58,6 +61,7 @@ export default function FinanceScreen({
   const total = list.reduce((sum, item) => sum + item.amount, 0);
 
   const save = () => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { Alert.alert('Проверьте дату', 'Введите дату в формате ДД.ММ.ГГГГ.'); return; }
     const value = Number(amount.replace(',', '.'));
     if (!Number.isFinite(value) || value <= 0) {
       Alert.alert('Проверьте сумму', 'Введите сумму больше нуля.');
@@ -113,11 +117,11 @@ export default function FinanceScreen({
   };
 
   return (
-    <View style={[styles.screen,dark&&{backgroundColor:'#101114'}]}>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+    <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':'height'} keyboardVerticalOffset={Platform.OS==='ios'?72:18}><View style={[styles.screen,dark&&{backgroundColor:'#101216'}]}>
+      <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets={true} contentContainerStyle={styles.content}>
         <Text style={[styles.title,dark&&{color:'#f8fafc'}]}>{isCash ? 'Касса' : 'Расходы'}</Text>
-        <Text style={[styles.label,dark&&{color:'#cbd5e1'}]}>Дата (ГГГГ-ММ-ДД)</Text>
-        <TextInput value={date} onChangeText={setDate} style={[styles.input,dark&&{backgroundColor:'#1b1d22',borderColor:'#30343b',color:'#f8fafc'}]} placeholder="2026-12-17" />
+        <Text style={[styles.label,dark&&{color:'#cbd5e1'}]}>Дата (ДД.ММ.ГГГГ)</Text>
+        <TextInput value={dateInputDisplay(date)} onChangeText={v=>setDate(dateInputToISO(v))} style={[styles.input,dark&&{backgroundColor:'#1b1d22',borderColor:'#30343b',color:'#f8fafc'}]} placeholder="20.12.2026" />
         <View style={[styles.totalCard,dark&&{backgroundColor:'#24262c',borderWidth:1,borderColor:'#3b4049'}]}>
           <Text style={[styles.totalLabel,dark&&{color:'#facc15'}]}>{isCash ? 'Получено за выбранную дату' : 'Потрачено за выбранную дату'}</Text>
           <Text style={[styles.total,dark&&{color:'#f8fafc'}]}>{total.toLocaleString('ru-RU')} ₽</Text>
@@ -130,21 +134,21 @@ export default function FinanceScreen({
               <Text style={[styles.label,dark&&{color:'#cbd5e1'}]}>ФИО ученика</Text>
               <View style={styles.studentPicker}>
                 {students.filter((student) => !student.archived).map((student) => (
-                  <TouchableOpacity key={student.id} onPress={() => setStudentId(student.id)} style={[styles.studentChoice, studentId === student.id && styles.studentChoiceActive]}>
-                    <Text style={[styles.studentChoiceText, studentId === student.id && styles.studentChoiceTextActive]}>{student.fullName}</Text>
+                  <TouchableOpacity key={student.id} onPress={() => setStudentId(student.id)} style={[styles.studentChoice,dark&&{backgroundColor:'#292f39',borderColor:'#414957'},studentId === student.id && styles.studentChoiceActive]}>
+                    <Text style={[styles.studentChoiceText,dark&&{color:'#e5e7eb'},studentId === student.id && styles.studentChoiceTextActive]}>{student.fullName}</Text>
                   </TouchableOpacity>
                 ))}
                 {students.filter((student) => !student.archived).length === 0 && <Text style={styles.empty}>Сначала добавьте ученика в разделе «Ученики».</Text>}
               </View>
-              {!!selectedStudent && <Text style={styles.selectedStudent}>Выбран: {selectedStudent.fullName}</Text>}
+              {!!selectedStudent && <Text style={[styles.selectedStudent,dark&&{color:'#86efac'}]}>Выбран: {selectedStudent.fullName}</Text>}
             </>
           ) : (
             <>
               <Text style={[styles.label,dark&&{color:'#cbd5e1'}]}>Категория расхода</Text>
               <View style={styles.categories}>
                 {expenseCategories.map((item) => (
-                  <TouchableOpacity key={item} onPress={() => setCategory(item)} style={[styles.category, category === item && styles.categoryActive]}>
-                    <Text style={[styles.categoryText, category === item && styles.categoryTextActive]}>{item}</Text>
+                  <TouchableOpacity key={item} onPress={() => setCategory(item)} style={[styles.category,dark&&{backgroundColor:'#292f39'},category === item && styles.categoryActive]}>
+                    <Text style={[styles.categoryText,dark&&{color:'#e5e7eb'},category === item && styles.categoryTextActive]}>{item}</Text>
                   </TouchableOpacity>
                 ))}
               </View>
@@ -159,13 +163,13 @@ export default function FinanceScreen({
           </TouchableOpacity>
         </View>
 
-        <Text style={[styles.sectionTitle,dark&&{color:'#f8fafc'}]}>Записи за {date}</Text>
+        <Text style={[styles.sectionTitle,dark&&{color:'#f8fafc'}]}>Записи за {displayDate(date)}</Text>
         {list.map((item) => (
           <View key={item.id} style={[styles.row,dark&&{backgroundColor:'#1b1d22',borderWidth:1,borderColor:'#30343b'}]}>
             <View style={styles.rowInfo}>
               <Text style={[styles.rowTitle,dark&&{color:'#f8fafc'}]}>{isCash ? (item as Payment).studentName : (item as Expense).category}</Text>
               {!!item.note && <Text style={[styles.rowNote,dark&&{color:'#a1a1aa'}]}>{item.note}</Text>}
-              <Text style={styles.rowDate}>{item.date}</Text>
+              <Text style={styles.rowDate}>{displayDate(item.date)}</Text>
             </View>
             <View style={styles.rowRight}>
               <Text style={[styles.rowAmount,dark&&{color:'#f8fafc'}]}>{item.amount.toLocaleString('ru-RU')} ₽</Text>
@@ -177,7 +181,7 @@ export default function FinanceScreen({
         ))}
         {list.length === 0 && <Text style={styles.empty}>За эту дату записей пока нет.</Text>}
       </ScrollView>
-    </View>
+    </View></KeyboardAvoidingView>
   );
 }
 
@@ -197,8 +201,8 @@ const styles = StyleSheet.create({
   categoryActive: { backgroundColor: '#dc2626' },
   categoryText: { color: '#334155', fontWeight: '600' },
   categoryTextActive: { color: '#fff' },
-  saveButton: { backgroundColor: '#dc2626', padding: 13, borderRadius: 10, alignItems: 'center', marginTop: 10 },
-  saveText: { color: '#fff', fontWeight: '800' },
+  saveButton: { backgroundColor: '#facc15', padding: 13, borderRadius: 10, alignItems: 'center', marginTop: 10 },
+  saveText: { color: '#171717', fontWeight: '800' },
   sectionTitle: { fontSize: 18, fontWeight: '800', color: '#1f2937', marginTop: 20, marginBottom: 10 },
   row: { backgroundColor: '#fff', borderRadius: 12, padding: 13, marginBottom: 8, flexDirection: 'row', justifyContent: 'space-between', gap: 10 },
   rowInfo: { flex: 1 },

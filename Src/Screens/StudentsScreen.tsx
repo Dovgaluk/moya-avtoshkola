@@ -12,12 +12,14 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { Instructor, Student } from '../types';
+import { Instructor, Payment, Student } from '../types';
+import { dateInputToISO, dateInputDisplay, displayDate } from '../Lib/format';
 
 type Props = {
   students: Student[];
   onStudentsChange?: (students: Student[]) => void;
   instructors?: Instructor[];
+  payments?: Payment[];
   theme?: 'dark'|'light';
 };
 
@@ -58,15 +60,18 @@ const emptyForm = {
   fullName: '',
   phone: '',
   packageLessons: '25',
-  drivenHours: '0',
-  price: '0',
-  paid: '0',
+  drivenHours: '',
+  price: '',
+  paid: '',
   category: 'B',
   comment: '',
   instructorId: '',
+  group: '',
+  startDate: '',
+  endDate: '',
 };
 
-export default function StudentsScreen({ students, onStudentsChange, instructors = [], theme='dark' }: Props) {
+export default function StudentsScreen({ students, onStudentsChange, instructors = [], payments = [], theme='dark' }: Props) {
   const dark=theme==='dark';
   const [items, setItems] = useState<Student[]>(students);
   const [query, setQuery] = useState('');
@@ -116,6 +121,9 @@ export default function StudentsScreen({ students, onStudentsChange, instructors
       category: student.category || 'B',
       comment: student.comment || '',
       instructorId: student.instructorId || '',
+      group: student.group || '',
+      startDate: student.startDate ? displayDate(student.startDate) : '',
+      endDate: student.endDate ? displayDate(student.endDate) : '',
     });
     setShowForm(true);
   };
@@ -127,6 +135,8 @@ export default function StudentsScreen({ students, onStudentsChange, instructors
       return;
     }
 
+    if (form.startDate && !/^\d{4}-\d{2}-\d{2}$/.test(dateInputToISO(form.startDate))) { Alert.alert('Проверьте дату начала', 'Введите дату в формате ДД.ММ.ГГГГ.'); return; }
+    if (form.endDate && !/^\d{4}-\d{2}-\d{2}$/.test(dateInputToISO(form.endDate))) { Alert.alert('Проверьте дату окончания', 'Введите дату в формате ДД.ММ.ГГГГ.'); return; }
     const packageLessons = Math.max(0, Number(form.packageLessons) || 25);
     const drivenHours = Math.max(0, Number(form.drivenHours) || 0);
     const price = Math.max(0, Number(form.price) || 0);
@@ -135,7 +145,7 @@ export default function StudentsScreen({ students, onStudentsChange, instructors
     if (editingId) {
       updateItems(items.map((student) =>
         student.id === editingId
-          ? { ...student, fullName, phone: form.phone.trim(), packageLessons, drivenHours, price, paid, category: form.category.trim(), comment: form.comment.trim(), instructorId: form.instructorId || undefined }
+          ? { ...student, fullName, phone: form.phone.trim(), packageLessons, drivenHours, price, paid, category: form.category.trim(), comment: form.comment.trim(), instructorId: form.instructorId || undefined, group: form.group.trim(), startDate: form.startDate ? dateInputToISO(form.startDate) : undefined, endDate: form.endDate ? dateInputToISO(form.endDate) : undefined }
           : student
       ));
     } else {
@@ -151,6 +161,9 @@ export default function StudentsScreen({ students, onStudentsChange, instructors
         category: form.category.trim() || 'B',
         comment: form.comment.trim(),
         instructorId: form.instructorId || undefined,
+        group: form.group.trim(),
+        startDate: form.startDate ? dateInputToISO(form.startDate) : undefined,
+        endDate: form.endDate ? dateInputToISO(form.endDate) : undefined,
       };
       updateItems([newStudent, ...items]);
     }
@@ -193,8 +206,8 @@ export default function StudentsScreen({ students, onStudentsChange, instructors
         <TouchableOpacity style={styles.primaryButton} onPress={startAdd}>
           <Text style={styles.primaryButtonText}>+ Добавить ученика</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.secondaryButton} onPress={() => setShowArchived(!showArchived)}>
-          <Text style={styles.secondaryButtonText}>{showArchived ? 'Активные' : 'Архив'}</Text>
+        <TouchableOpacity style={[styles.secondaryButton,dark&&{backgroundColor:'#292f39',borderColor:'#414957'}]} onPress={() => setShowArchived(!showArchived)}>
+          <Text style={[styles.secondaryButtonText,dark&&{color:'#e5e7eb'}]}>{showArchived ? 'Активные' : 'Архив'}</Text>
         </TouchableOpacity>
       </View>
 
@@ -208,23 +221,28 @@ export default function StudentsScreen({ students, onStudentsChange, instructors
           return (
             <View key={student.id} style={[styles.card,dark&&{backgroundColor:'#1b1d22',borderWidth:1,borderColor:'#30343b'}]}>
               <Text style={[styles.name,dark&&{color:'#f8fafc'}]}>{student.fullName}</Text>
-              <TouchableOpacity disabled={!student.phone} onPress={() => Linking.openURL(`tel:${phoneForDial(student.phone)}`)}><Text style={styles.phone}>{phoneForDisplay(student.phone)}</Text></TouchableOpacity>
-              <Text style={[styles.muted,dark&&{color:'#a1a1aa'}]}>Категория: {student.category || '—'}</Text>
-              <Text style={styles.remaining}>Осталось занятий: {remaining} из {student.packageLessons}</Text>
-              <Text style={[styles.muted,dark&&{color:'#a1a1aa'}]}>Проведено часов: {student.drivenHours} · Долг: {debt.toLocaleString('ru-RU')} ₽</Text>
+              <TouchableOpacity disabled={!student.phone} onPress={() => Linking.openURL(`tel:${phoneForDial(student.phone)}`)}><Text style={[styles.phone,dark&&{color:'#facc15'}]}>{phoneForDisplay(student.phone)}</Text></TouchableOpacity>
+              <Text style={[styles.muted,dark&&{color:'#a1a1aa'}]}>Группа: {student.group || '—'} · Категория: {student.category || '—'}</Text>
+              <Text style={[styles.muted,dark&&{color:'#a1a1aa'}]}>Обучение: {displayDate(student.startDate)} — {displayDate(student.endDate)}</Text>
+              <Text style={[styles.remaining,dark&&{color:'#facc15'}]}>Осталось занятий: {remaining} из {student.packageLessons}</Text>
+              <Text style={[styles.muted,dark&&{color:'#a1a1aa'}]}>Завершено занятий: {usedLessons}</Text>
+              <Text style={[styles.muted,dark&&{color:'#a1a1aa'}]}>Долг: {debt.toLocaleString('ru-RU')} ₽</Text>
               <Text style={[styles.muted,dark&&{color:'#a1a1aa'}]}>Инструктор: {instructors.find((x) => x.id === student.instructorId)?.fullName || 'Не назначен'}</Text>
               {!!student.comment && <Text style={[styles.commentText,dark&&{color:'#cbd5e1'}]}>{student.comment}</Text>}
+              <Text style={[styles.paymentHeading,dark&&{color:'#f8fafc'}]}>История оплат</Text>
+              {payments.filter(p => p.studentId === student.id || (!p.studentId && p.studentName === student.fullName)).slice(0,4).map(p => <Text key={p.id} style={[styles.muted,dark&&{color:'#a1a1aa'}]}>{displayDate(p.date)} · {p.amount.toLocaleString('ru-RU')} ₽{p.note ? ` · ${p.note}` : ''}</Text>)}
+              {payments.filter(p => p.studentId === student.id || (!p.studentId && p.studentName === student.fullName)).length === 0 && <Text style={[styles.muted,dark&&{color:'#a1a1aa'}]}>Оплат пока нет.</Text>}
               <View style={styles.toolbar}>
-                <TouchableOpacity style={styles.secondaryButton} onPress={() => startEdit(student)}>
-                  <Text style={styles.secondaryButtonText}>Изменить</Text>
+                <TouchableOpacity style={[styles.secondaryButton,dark&&{backgroundColor:'#292f39',borderColor:'#414957'}]} onPress={() => startEdit(student)}>
+                  <Text style={[styles.secondaryButtonText,dark&&{color:'#e5e7eb'}]}>Изменить</Text>
                 </TouchableOpacity>
                 {!showArchived && (
-                  <TouchableOpacity style={styles.secondaryButton} onPress={() => addHours(student)}>
-                    <Text style={styles.secondaryButtonText}>Занятие +2 часа</Text>
+                  <TouchableOpacity style={[styles.secondaryButton,dark&&{backgroundColor:'#292f39',borderColor:'#414957'}]} onPress={() => addHours(student)}>
+                    <Text style={[styles.secondaryButtonText,dark&&{color:'#e5e7eb'}]}>Занятие +2 часа</Text>
                   </TouchableOpacity>
                 )}
-                <TouchableOpacity style={styles.secondaryButton} onPress={() => toggleArchive(student)}>
-                  <Text style={styles.secondaryButtonText}>{student.archived ? 'Вернуть' : 'В архив'}</Text>
+                <TouchableOpacity style={[styles.secondaryButton,dark&&{backgroundColor:'#292f39',borderColor:'#414957'}]} onPress={() => toggleArchive(student)}>
+                  <Text style={[styles.secondaryButtonText,dark&&{color:'#e5e7eb'}]}>{student.archived ? 'Вернуть' : 'В архив'}</Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -242,7 +260,13 @@ export default function StudentsScreen({ students, onStudentsChange, instructors
             <TextInput style={[styles.input,dark&&{backgroundColor:'#24262c',borderColor:'#3b4049',color:'#f8fafc'}]} placeholder="Фамилия Имя Отчество" value={form.fullName} onChangeText={(v) => setField('fullName', v)} />
             <Text style={[styles.fieldLabel,dark&&{color:'#cbd5e1'}]}>Номер телефона</Text>
             <TextInput style={[styles.input,dark&&{backgroundColor:'#24262c',borderColor:'#3b4049',color:'#f8fafc'}]} placeholder="+7 (___) ___ __ __" value={form.phone} onChangeText={(v) => setField('phone', formatPhoneInput(v))} keyboardType="phone-pad" maxLength={18} />
-            <Text style={[styles.fieldLabel,dark&&{color:'#cbd5e1'}]}>Обучение</Text>
+            <Text style={[styles.fieldLabel,dark&&{color:'#cbd5e1'}]}>Группа</Text>
+            <TextInput style={[styles.input,dark&&{backgroundColor:'#24262c',borderColor:'#3b4049',color:'#f8fafc'}]} placeholder="Например, Группа № 3" value={form.group} onChangeText={(v) => setField('group', v)} />
+            <View style={styles.twoColumns}>
+              <View style={styles.half}><Text style={[styles.fieldLabel,dark&&{color:'#cbd5e1'}]}>Дата начала</Text><TextInput style={[styles.input,dark&&{backgroundColor:'#24262c',borderColor:'#3b4049',color:'#f8fafc'}]} placeholder="ДД.ММ.ГГГГ" value={dateInputDisplay(form.startDate)} onChangeText={(v) => setField('startDate', v)} keyboardType="numbers-and-punctuation" /></View>
+              <View style={styles.half}><Text style={[styles.fieldLabel,dark&&{color:'#cbd5e1'}]}>Дата окончания</Text><TextInput style={[styles.input,dark&&{backgroundColor:'#24262c',borderColor:'#3b4049',color:'#f8fafc'}]} placeholder="ДД.ММ.ГГГГ" value={dateInputDisplay(form.endDate)} onChangeText={(v) => setField('endDate', v)} keyboardType="numbers-and-punctuation" /></View>
+            </View>
+            <Text style={[styles.fieldLabel,dark&&{color:'#cbd5e1'}]}>Обучение (2 часа = 1 занятие)</Text>
             <View style={styles.twoColumns}>
               <TextInput style={[styles.input, styles.half,dark&&{backgroundColor:'#24262c',borderColor:'#3b4049',color:'#f8fafc'}]} placeholder="Количество занятий" value={form.packageLessons} onChangeText={(v) => setField('packageLessons', v)} keyboardType="numeric" />
               <TextInput style={[styles.input, styles.half,dark&&{backgroundColor:'#24262c',borderColor:'#3b4049',color:'#f8fafc'}]} placeholder="Проведено часов" value={form.drivenHours} onChangeText={(v) => setField('drivenHours', v)} keyboardType="numeric" />
@@ -256,8 +280,8 @@ export default function StudentsScreen({ students, onStudentsChange, instructors
             <TextInput style={[styles.input,dark&&{backgroundColor:'#24262c',borderColor:'#3b4049',color:'#f8fafc'}]} placeholder="Например, B" value={form.category} onChangeText={(v) => setField('category', v)} />
             <Text style={[styles.assignmentLabel,dark&&{color:'#cbd5e1'}]}>Инструктор</Text>
             <View style={styles.assignmentRow}>
-              <TouchableOpacity style={[styles.assignmentChip, !form.instructorId && styles.assignmentChipActive]} onPress={() => setField('instructorId', '')}><Text style={styles.assignmentText}>Не назначен</Text></TouchableOpacity>
-              {instructors.map((instructor) => <TouchableOpacity key={instructor.id} style={[styles.assignmentChip, form.instructorId === instructor.id && styles.assignmentChipActive]} onPress={() => setField('instructorId', instructor.id)}><Text style={styles.assignmentText}>{instructor.fullName}</Text></TouchableOpacity>)}
+              <TouchableOpacity style={[styles.assignmentChip,dark&&{backgroundColor:'#292f39'},!form.instructorId && styles.assignmentChipActive,dark&& !form.instructorId&&{backgroundColor:'#3a3218'}]} onPress={() => setField('instructorId', '')}><Text style={[styles.assignmentText,dark&&{color:'#f8fafc'}]}>Не назначен</Text></TouchableOpacity>
+              {instructors.map((instructor) => <TouchableOpacity key={instructor.id} style={[styles.assignmentChip,dark&&{backgroundColor:'#292f39'},form.instructorId === instructor.id && styles.assignmentChipActive,dark&&form.instructorId === instructor.id&&{backgroundColor:'#3a3218'}]} onPress={() => setField('instructorId', instructor.id)}><Text style={[styles.assignmentText,dark&&{color:'#f8fafc'}]}>{instructor.fullName}</Text></TouchableOpacity>)}
             </View>
             <Text style={[styles.fieldLabel,dark&&{color:'#cbd5e1'}]}>Комментарий</Text>
             <TextInput style={[styles.input, styles.comment,dark&&{backgroundColor:'#24262c',borderColor:'#3b4049',color:'#f8fafc'}]} placeholder="Дополнительная информация" value={form.comment} onChangeText={(v) => setField('comment', v)} multiline />
@@ -280,35 +304,36 @@ export default function StudentsScreen({ students, onStudentsChange, instructors
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, padding: 16, backgroundColor: '#101216' },
+  screen: { flex: 1, padding: 16, backgroundColor: '#f4f5f7' },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.72)', justifyContent: 'center', padding: 12 },
   modalKeyboard: { maxHeight: '94%' },
   modalScroll: { flexGrow: 1, justifyContent: 'center' },
   title: { fontSize: 27, fontWeight: '900', letterSpacing: -0.5, color: '#f8fafc', marginBottom: 14 },
-  search: { backgroundColor: '#1b2028', color: '#f8fafc', borderWidth: 1, borderColor: '#343b46', borderRadius: 15, padding: 14, marginBottom: 12 },
+  search: { backgroundColor: '#fff', color: '#0f172a', borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 15, padding: 14, marginBottom: 12 },
   toolbar: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginBottom: 8 },
   primaryButton: { backgroundColor: '#facc15', paddingVertical: 13, paddingHorizontal: 16, borderRadius: 13 },
   primaryButtonText: { color: '#171717', fontWeight: '900' },
-  secondaryButton: { backgroundColor: '#292f39', borderWidth: 1, borderColor: '#414957', paddingVertical: 11, paddingHorizontal: 13, borderRadius: 12 },
-  secondaryButtonText: { color: '#e5e7eb', fontWeight: '700' },
+  secondaryButton: { backgroundColor: '#e2e8f0', borderWidth: 1, borderColor: '#cbd5e1', paddingVertical: 11, paddingHorizontal: 13, borderRadius: 12 },
+  secondaryButtonText: { color: '#1e293b', fontWeight: '700' },
   list: { paddingBottom: 24 },
-  formCard: { backgroundColor: '#1b2028', borderColor: '#facc15', borderWidth: 1, borderRadius: 20, padding: 16, marginBottom: 14, gap: 9 },
-  formTitle: { fontSize: 20, fontWeight: '900', color: '#f8fafc' },
-  fieldLabel: { color: '#cbd5e1', fontWeight: '800', marginTop: 5, marginBottom: -2 },
-  phone: { color: '#facc15', fontWeight: '800', marginTop: 6 },
-  input: { backgroundColor: '#252b35', color: '#f8fafc', borderRadius: 12, padding: 12, borderWidth: 1, borderColor: '#424b59' },
+  formCard: { backgroundColor: '#fff', borderColor: '#e2e8f0', borderWidth: 1, borderRadius: 20, padding: 16, marginBottom: 14, gap: 9 },
+  formTitle: { fontSize: 20, fontWeight: '900', color: '#1f2937' },
+  fieldLabel: { color: '#334155', fontWeight: '800', marginTop: 5, marginBottom: -2 },
+  paymentHeading: { color: '#334155', fontWeight: '900', marginTop: 10 },
+  phone: { color: '#dc2626', fontWeight: '800', marginTop: 6 },
+  input: { backgroundColor: '#fff', color: '#0f172a', borderRadius: 12, padding: 12, borderWidth: 1, borderColor: '#424b59' },
   twoColumns: { flexDirection: 'row', gap: 8 },
   half: { flex: 1, minWidth: 0 },
   comment: { minHeight: 65, textAlignVertical: 'top' },
-  card: { backgroundColor: '#1b2028', borderWidth: 1, borderColor: '#343b46', padding: 17, borderRadius: 19, marginBottom: 12 },
-  name: { fontSize: 18, fontWeight: '900', color: '#f8fafc' },
-  muted: { color: '#aab4c2', marginTop: 6 },
-  remaining: { color: '#facc15', fontWeight: '900', marginTop: 10 },
+  card: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#e2e8f0', padding: 17, borderRadius: 19, marginBottom: 12 },
+  name: { fontSize: 18, fontWeight: '900', color: '#1f2937' },
+  muted: { color: '#64748b', marginTop: 6 },
+  remaining: { color: '#166534', fontWeight: '900', marginTop: 10 },
   commentText: { color: '#475569', marginTop: 8 },
   empty: { color: '#64748b', textAlign: 'center', padding: 20 },
   assignmentLabel: { color: '#334155', fontWeight: '700', marginTop: 4 },
   assignmentRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
-  assignmentChip: { backgroundColor: '#292f39', borderRadius: 11, paddingVertical: 9, paddingHorizontal: 11 },
+  assignmentChip: { backgroundColor: '#e2e8f0', borderRadius: 11, paddingVertical: 9, paddingHorizontal: 11 },
   assignmentChipActive: { backgroundColor: '#3a3218', borderWidth: 1, borderColor: '#facc15' },
-  assignmentText: { color: '#f8fafc', fontWeight: '700', fontSize: 12 },
+  assignmentText: { color: '#1e293b', fontWeight: '700', fontSize: 12 },
 });

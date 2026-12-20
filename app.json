@@ -4,11 +4,16 @@
     "slug": "moya-avtoshkola",
     "version": "1.0.0",
     "orientation": "portrait",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "android": {
       "package": "ru.moyaavtoshkola.app",
-      "versionCode": 1
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#101216"
+      }
     },
-    "plugins": []
+    "plugins": [],
+    "icon": "./assets/icon.png"
   }
 }

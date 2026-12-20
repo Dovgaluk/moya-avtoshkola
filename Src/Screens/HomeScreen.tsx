@@ -12,7 +12,7 @@ export default function HomeScreen({ data, theme = 'dark' }: { data: AppData; th
   const money = (value: number) => `${value.toLocaleString('ru-RU')} ₽`;
   const date = new Date().toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' });
   const c = dark
-    ? { bg:'#101114', card:'#1b1d22', border:'#30343b', title:'#f8fafc', muted:'#9ca3af', accent:'#ef4444', yellow:'#facc15', soft:'#292027' }
+    ? { bg:'#101216', card:'#1b1d22', border:'#30343b', title:'#f8fafc', muted:'#9ca3af', accent:'#ef4444', yellow:'#facc15', soft:'#292027' }
     : { bg:'#f4f5f7', card:'#ffffff', border:'#e5e7eb', title:'#171923', muted:'#687080', accent:'#dc2626', yellow:'#b45309', soft:'#fff0ed' };
 
   return (

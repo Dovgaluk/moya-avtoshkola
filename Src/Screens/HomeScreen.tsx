@@ -10,7 +10,7 @@ export default function HomeScreen({ data, theme = 'dark' }: { data: AppData; th
   const active = data.students.filter((student) => !student.archived);
   const income = data.payments.reduce((total, payment) => total + payment.amount, 0);
   const costs = data.expenses.reduce((total, expense) => total + expense.amount, 0);
-  const totalDebt = active.reduce((sum, student) => sum + Math.max(0, Number(student.price || 0) - Number(student.paid || 0)), 0);
+  const totalDebt = active.reduce((sum, student) => sum + Math.max(0, Number(student.debtOverride ?? (Number(student.price || 0) - Number(student.paid || 0)))), 0);
   const money = (value: number) => `${value.toLocaleString('ru-RU')} ₽`;
   const date = new Date().toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' });
   const c = dark

@@ -1,6 +1,6 @@
 export type Student = {
   id: string; fullName: string; phone: string; packageLessons: number;
-  drivenHours: number; archived: boolean; paid: number; price: number;
+  drivenHours: number; archived: boolean; paid: number; price: number; debtOverride?: number;
   category: string; comment: string; instructorId?: string; methodistId?: string; photoUri?: string; group?: string; startDate?: string; endDate?: string;
 };
 export type Expense = { id: string; date: string; category: string; amount: number; note: string };

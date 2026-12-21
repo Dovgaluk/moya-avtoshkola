@@ -15,6 +15,7 @@ const people=[
 ];
 const clean=(s:string)=>s.toLowerCase().replace(/ё/g,'е').replace(/[^\p{L}\p{N}]/gu,'');
 export function addStudents150Once(data:AppData):AppData {
+ if(data.legacyImport150Done)return data;
  const instructors=data.instructors||[];let instructor=instructors.find(i=>clean(i.fullName).includes(clean('Довгалюк'))&&clean(i.fullName).includes(clean('Виктор')));
  let nextInstructors=[...instructors];if(!instructor){instructor={id:'instructor-dovgalyuk-viktor-import',fullName:'Довгалюк Виктор',phone:'',car:'',plate:'',description:''} as Instructor;nextInstructors.push(instructor)}
  let students=[...data.students],payments=[...data.payments],appointments=[...data.appointments];
@@ -22,5 +23,5 @@ export function addStudents150Once(data:AppData):AppData {
   for(const [d,amount] of p.payments){const date=dt(String(d));if(!payments.some(x=>x.studentId===st!.id&&x.date===date&&x.amount===amount))payments.push({id:`${sid(p.n)}-pay-${date}`,date,studentId:st.id,studentName:st.fullName,amount,note:'Импорт исходных данных'} as Payment)}
   for(let i=0;i<lessons[p.n].length;i++){const [d,time]=lessons[p.n][i];const date=dt(d);if(!appointments.some(x=>x.studentId===st!.id&&x.date===date&&x.time===time))appointments.push({id:`${sid(p.n)}-lesson-${i+1}`,date,time,duration:2,studentId:st.id,studentName:st.fullName,status:'Проведено',note:'Импорт исходных данных',instructorId:instructor.id,lessonDeducted:true} as Appointment)}
  }
- return {...data,students,payments,appointments,instructors:nextInstructors};
+ return {...data,students,payments,appointments,instructors:nextInstructors,legacyImport150Done:true};
 }

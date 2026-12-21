@@ -25,16 +25,30 @@ const LIGHT: Record<string,string> = {
  '#94a3b8':'#64748b','#64748b':'#64748b','#475569':'#475569','#334155':'#334155',
  '#1f2937':'#1f2937','#171717':'#171717'
 };
-function recolor(value: any, theme: ThemeMode, accent: string): any {
- if (typeof value === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(value)) {
+function luminance(hex:string):number { const h=hex.replace('#',''); if(h.length!==6)return 128; const rgb=[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)); return (rgb[0]*299+rgb[1]*587+rgb[2]*114)/1000; }
+function recolor(value: any, theme: ThemeMode, accent: string, key=''): any {
+ if (typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value)) {
    const lower=value.toLowerCase();
+   if(key==='color' || key==='textShadowColor') {
+     const lum=luminance(lower);
+     if(theme==='dark' && lum<125)return '#e2e8f0';
+     if(theme==='light' && lum>210)return '#1f2937';
+     return value;
+   }
    if (lower === '#facc15' || lower === '#dc2626') return accent;
-   return (theme === 'dark' ? DARK : LIGHT)[lower] || value;
+   const mapped=(theme === 'dark' ? DARK : LIGHT)[lower];
+   if(mapped)return mapped;
+   const lum=luminance(lower);
+   if(theme==='dark' && key==='backgroundColor' && lum>225)return '#1b1d22';
+   if(theme==='dark' && key==='borderColor' && lum>225)return '#343943';
+   if(theme==='light' && key==='backgroundColor' && lum<45)return '#f1f5f9';
+   if(theme==='light' && key==='borderColor' && lum<45)return '#e2e8f0';
+   return value;
  }
- if (Array.isArray(value)) return value.map(v=>recolor(v,theme,accent));
+ if (Array.isArray(value)) return value.map(v=>recolor(v,theme,accent,key));
  if (value && typeof value === 'object') {
    const out: any = {};
-   Object.keys(value).forEach(k=>{out[k]=recolor(value[k],theme,accent)});
+   Object.keys(value).forEach(k=>{out[k]=recolor(value[k],theme,accent,k)});
    return out;
  }
  return value;

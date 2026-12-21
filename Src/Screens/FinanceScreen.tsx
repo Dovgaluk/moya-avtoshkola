@@ -10,7 +10,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { Expense, Payment, Student } from '../types';
+import { Expense, Payment, Student, Instructor } from '../types';
 import DatePickerField from '../Components/DatePickerField';
 import { exportExcel, exportWord } from '../Lib/export';
 
@@ -19,6 +19,7 @@ type Props = {
   payments: Payment[];
   expenses: Expense[];
   students: Student[];
+  instructors: Instructor[];
   onStudentsChange: (items: Student[]) => void;
   onPaymentsChange: (items: Payment[]) => void;
   onExpensesChange: (items: Expense[]) => void;
@@ -40,6 +41,7 @@ export default function FinanceScreen({
   payments,
   expenses,
   students,
+  instructors,
   onStudentsChange,
   onPaymentsChange,
   onExpensesChange,
@@ -55,6 +57,7 @@ export default function FinanceScreen({
   const selectedStudent = students.find((student) => student.id === studentId && !student.archived);
   const studentName = selectedStudent?.fullName || ''; 
   const [category, setCategory] = useState(expenseCategories[0]);
+  const [expenseInstructorId,setExpenseInstructorId]=useState('');
   const [note, setNote] = useState('');
   const [paymentModal,setPaymentModal]=useState(false);
   const [paymentMethod,setPaymentMethod]=useState('Наличные');
@@ -71,6 +74,7 @@ export default function FinanceScreen({
       Alert.alert('Проверьте сумму', 'Введите сумму больше нуля.');
       return;
     }
+    if (!isCash && !expenseInstructorId) { Alert.alert('Укажите сотрудника','Выберите инструктора, который совершил расход.'); return; }
     if (isCash && !selectedStudent) {
       Alert.alert('Выберите ученика', 'Выберите ученика из списка.');
       return;
@@ -95,11 +99,14 @@ export default function FinanceScreen({
         category,
         amount: value,
         note: note.trim(),
+        instructorId: expenseInstructorId,
+        instructorName: instructors.find(x=>x.id===expenseInstructorId)?.fullName || '',
       };
       onExpensesChange([expense, ...expenses]);
     }
     setAmount('');
     setNote('');
+    if(!isCash)setExpenseInstructorId('');
     Alert.alert('Сохранено', isCash ? 'Оплата добавлена в кассу.' : 'Расход добавлен.');
   };
 
@@ -130,10 +137,13 @@ export default function FinanceScreen({
           <Text style={[themedStyles.total,dark&&{color:'#f8fafc'}]}>{total.toLocaleString('ru-RU')} ₽</Text>
         </View>
 
-        <View style={{flexDirection:'row',gap:8,marginTop:10}}><TouchableOpacity style={[themedStyles.saveButton,{flex:1}]} onPress={()=>exportExcel(isCash?'Отчёт по кассе':'Отчёт по расходам',`${from} — ${to}`,list.map(item=>isCash?({'Дата':item.date,'Ученик':(item as Payment).studentName,'Способ':(item as Payment).method||'','Сумма':item.amount,'Комментарий':item.note}):({'Дата':item.date,'Категория':(item as Expense).category,'Сумма':item.amount,'Комментарий':item.note})),{Всего:`${total} ₽`,Записей:list.length}).catch(()=>Alert.alert('Ошибка','Не удалось сформировать Excel-файл.'))}><Text style={themedStyles.saveText}>Excel</Text></TouchableOpacity><TouchableOpacity style={[themedStyles.saveButton,{flex:1,backgroundColor:'#303640'}]} onPress={()=>exportWord(isCash?'Отчёт по кассе':'Отчёт по расходам',`${from} — ${to}`,list.map(item=>isCash?({'Дата':item.date,'Ученик':(item as Payment).studentName,'Способ':(item as Payment).method||'','Сумма':item.amount,'Комментарий':item.note}):({'Дата':item.date,'Категория':(item as Expense).category,'Сумма':item.amount,'Комментарий':item.note})),{Всего:`${total} ₽`,Записей:list.length}).catch(()=>Alert.alert('Ошибка','Не удалось сформировать Word-файл.'))}><Text style={themedStyles.saveText}>Word</Text></TouchableOpacity></View>
+        <View style={{flexDirection:'row',gap:8,marginTop:10}}><TouchableOpacity style={[themedStyles.saveButton,{flex:1}]} onPress={()=>exportExcel(isCash?'Отчёт по кассе':'Отчёт по расходам',`${from} — ${to}`,list.map(item=>isCash?({'Дата':item.date,'Ученик':(item as Payment).studentName,'Способ':(item as Payment).method||'','Сумма':item.amount,'Комментарий':item.note}):({'Дата':item.date,'Категория':(item as Expense).category,'Ответственный':(item as Expense).instructorName||'','Сумма':item.amount,'Комментарий':item.note})),{Всего:`${total} ₽`,Записей:list.length}).catch(()=>Alert.alert('Ошибка','Не удалось сформировать Excel-файл.'))}><Text style={themedStyles.saveText}>Excel</Text></TouchableOpacity><TouchableOpacity style={[themedStyles.saveButton,{flex:1,backgroundColor:'#303640'}]} onPress={()=>exportWord(isCash?'Отчёт по кассе':'Отчёт по расходам',`${from} — ${to}`,list.map(item=>isCash?({'Дата':item.date,'Ученик':(item as Payment).studentName,'Способ':(item as Payment).method||'','Сумма':item.amount,'Комментарий':item.note}):({'Дата':item.date,'Категория':(item as Expense).category,'Ответственный':(item as Expense).instructorName||'','Сумма':item.amount,'Комментарий':item.note})),{Всего:`${total} ₽`,Записей:list.length}).catch(()=>Alert.alert('Ошибка','Не удалось сформировать Word-файл.'))}><Text style={themedStyles.saveText}>Word</Text></TouchableOpacity></View>
 
         {isCash ? <TouchableOpacity style={themedStyles.saveButton} onPress={()=>{setDate(today());setAmount('');setNote('');setStudentId('');setPaymentMethod('Наличные');setPaymentModal(true)}}><Text style={themedStyles.saveText}>＋ Добавить оплату</Text></TouchableOpacity> : <View style={[themedStyles.form,dark&&{backgroundColor:'#1b1d22',borderWidth:1,borderColor:'#30343b'}]}>
           <Text style={[themedStyles.formTitle,dark&&{color:'#f8fafc'}]}>Добавить расход</Text>
+          <Text style={[themedStyles.label,dark&&{color:'#cbd5e1'}]}>Кто совершил расход? (обязательно)</Text>
+          <View style={themedStyles.categories}>{instructors.map(person=><TouchableOpacity key={person.id} onPress={()=>setExpenseInstructorId(person.id)} style={[themedStyles.category,expenseInstructorId===person.id&&themedStyles.categoryActive]}><Text style={[themedStyles.categoryText,expenseInstructorId===person.id&&themedStyles.categoryTextActive]}>{person.fullName}</Text></TouchableOpacity>)}</View>
+          {instructors.length===0&&<Text style={[themedStyles.label,{color:'#dc2626'}]}>Сначала добавьте инструктора в разделе «Инструкторы».</Text>}
           <Text style={[themedStyles.label,dark&&{color:'#cbd5e1'}]}>Категория расхода</Text>
           <View style={themedStyles.categories}>{expenseCategories.map((item) => (<TouchableOpacity key={item} onPress={() => setCategory(item)} style={[themedStyles.category, category === item && themedStyles.categoryActive]}><Text style={[themedStyles.categoryText, category === item && themedStyles.categoryTextActive]}>{item}</Text></TouchableOpacity>))}</View>
           <Text style={[themedStyles.label,dark&&{color:'#cbd5e1'}]}>Сумма, ₽</Text>
@@ -150,7 +160,7 @@ export default function FinanceScreen({
           <View key={item.id} style={[themedStyles.row,dark&&{backgroundColor:'#1b1d22',borderWidth:1,borderColor:'#30343b'}]}>
             <View style={themedStyles.rowInfo}>
               <Text style={[themedStyles.rowTitle,dark&&{color:'#f8fafc'}]}>{isCash ? (item as Payment).studentName : (item as Expense).category}</Text>
-              {isCash&&!!(item as Payment).method&&<Text style={[themedStyles.rowNote,dark&&{color:'#a1a1aa'}]}>{(item as Payment).method}</Text>}{!!item.note && <Text style={[themedStyles.rowNote,dark&&{color:'#a1a1aa'}]}>{item.note}</Text>}
+              {isCash&&!!(item as Payment).method&&<Text style={[themedStyles.rowNote,dark&&{color:'#a1a1aa'}]}>{(item as Payment).method}</Text>}{!isCash&&!!(item as Expense).instructorName&&<Text style={[themedStyles.rowNote,dark&&{color:'#a1a1aa'}]}>Ответственный: {(item as Expense).instructorName}</Text>}{!!item.note && <Text style={[themedStyles.rowNote,dark&&{color:'#a1a1aa'}]}>{item.note}</Text>}
               <Text style={themedStyles.rowDate}>{item.date.split('-').reverse().join('.')}</Text>
             </View>
             <View style={themedStyles.rowRight}>

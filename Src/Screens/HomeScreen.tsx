@@ -1,9 +1,11 @@
 import React from 'react';
+import { useThemedStyles } from '../ThemeContext';
 import { ScrollView, View, Text, StyleSheet } from 'react-native';
 import Stat from '../Components/Stat';
 import { AppData } from '../types';
 
 export default function HomeScreen({ data, theme = 'dark' }: { data: AppData; theme?: 'dark'|'light' }) {
+  const themedStyles = useThemedStyles(styles);
   const dark = theme === 'dark';
   const active = data.students.filter((student) => !student.archived);
   const income = data.payments.reduce((total, payment) => total + payment.amount, 0);
@@ -16,39 +18,39 @@ export default function HomeScreen({ data, theme = 'dark' }: { data: AppData; th
     : { bg:'#f4f5f7', card:'#ffffff', border:'#e5e7eb', title:'#171923', muted:'#687080', accent:'#dc2626', yellow:'#b45309', soft:'#fff0ed' };
 
   return (
-    <ScrollView style={[styles.screen,{backgroundColor:c.bg}]} contentContainerStyle={styles.wrap} showsVerticalScrollIndicator={false}>
-      <View style={styles.greeting}>
+    <ScrollView style={[themedStyles.screen,{backgroundColor:c.bg}]} contentContainerStyle={themedStyles.wrap} showsVerticalScrollIndicator={false}>
+      <View style={themedStyles.greeting}>
         <View style={{flex:1}}>
-          <Text style={[styles.eyebrow,{color:c.muted}]}>РАБОЧАЯ ПАНЕЛЬ</Text>
-          <Text style={[styles.title,{color:c.title}]}>Добро пожаловать!</Text>
-          <Text style={[styles.sub,{color:c.muted}]}>{date}</Text>
+          <Text style={[themedStyles.eyebrow,{color:c.muted}]}>РАБОЧАЯ ПАНЕЛЬ</Text>
+          <Text style={[themedStyles.title,{color:c.title}]}>Добро пожаловать!</Text>
+          <Text style={[themedStyles.sub,{color:c.muted}]}>{date}</Text>
         </View>
-        <View style={[styles.avatar,{backgroundColor:c.soft,borderColor:c.border}]}><Text style={{fontSize:24}}>🚘</Text></View>
+        <View style={[themedStyles.avatar,{backgroundColor:c.soft,borderColor:c.border}]}><Text style={{fontSize:24}}>🚘</Text></View>
       </View>
 
-      <View style={[styles.hero,{backgroundColor:dark?'#282025':'#991b1b'}]}>
-        <View style={styles.heroTop}><Text style={styles.heroEyebrow}>ФИНАНСОВЫЙ РЕЗУЛЬТАТ</Text><View style={styles.live}><View style={styles.liveDot}/><Text style={styles.liveText}>СВОДКА</Text></View></View>
-        <Text style={styles.heroValue}>{money(income-costs)}</Text>
-        <Text style={styles.heroHint}>Поступления минус расходы за всё время</Text>
-        <View style={styles.heroLine}/>
-        <View style={styles.heroStats}><View><Text style={styles.heroSmall}>Поступления</Text><Text style={styles.heroPositive}>+{money(income)}</Text></View><View><Text style={styles.heroSmall}>Расходы</Text><Text style={styles.heroNegative}>−{money(costs)}</Text></View></View>
-        <View style={[styles.heroAccent,{backgroundColor:c.accent}]}/>
+      <View style={[themedStyles.hero,{backgroundColor:dark?'#282025':'#991b1b'}]}>
+        <View style={themedStyles.heroTop}><Text style={themedStyles.heroEyebrow}>ФИНАНСОВЫЙ РЕЗУЛЬТАТ</Text><View style={themedStyles.live}><View style={themedStyles.liveDot}/><Text style={themedStyles.liveText}>СВОДКА</Text></View></View>
+        <Text style={themedStyles.heroValue}>{money(income-costs)}</Text>
+        <Text style={themedStyles.heroHint}>Поступления минус расходы за всё время</Text>
+        <View style={themedStyles.heroLine}/>
+        <View style={themedStyles.heroStats}><View><Text style={themedStyles.heroSmall}>Поступления</Text><Text style={themedStyles.heroPositive}>+{money(income)}</Text></View><View><Text style={themedStyles.heroSmall}>Расходы</Text><Text style={themedStyles.heroNegative}>−{money(costs)}</Text></View></View>
+        <View style={[themedStyles.heroAccent,{backgroundColor:c.accent}]}/>
       </View>
 
-      <View style={styles.sectionHead}><Text style={[styles.sectionTitle,{color:c.title}]}>Показатели автошколы</Text><Text style={[styles.sectionCaption,{color:c.muted}]}>Всего</Text></View>
-      <View style={styles.grid}>
+      <View style={themedStyles.sectionHead}><Text style={[themedStyles.sectionTitle,{color:c.title}]}>Показатели автошколы</Text><Text style={[themedStyles.sectionCaption,{color:c.muted}]}>Всего</Text></View>
+      <View style={themedStyles.grid}>
         <Stat dark={dark} label="Активные ученики" value={active.length} />
         <Stat dark={dark} label="Всего инструкторов" value={data.instructors.length} />
         <Stat dark={dark} label="Автомобили" value={data.vehicles?.length||0} />
         <Stat dark={dark} label="Методисты" value={data.methodists?.length||0} />
       </View>
 
-      <View style={[styles.debtCard,{backgroundColor:c.card,borderColor:c.border}]}>
-        <View style={styles.debtIcon}><Text style={{fontSize:18}}>₽</Text></View>
-        <View style={{flex:1}}><Text style={[styles.debtTitle,{color:c.title}]}>Задолженность учеников</Text><Text style={[styles.debtHint,{color:c.muted}]}>Сумма долга по активным ученикам</Text></View>
-        <Text style={[styles.debtTotal,{color:c.yellow}]}>{money(totalDebt)}</Text>
+      <View style={[themedStyles.debtCard,{backgroundColor:c.card,borderColor:c.border}]}>
+        <View style={themedStyles.debtIcon}><Text style={{fontSize:18}}>₽</Text></View>
+        <View style={{flex:1}}><Text style={[themedStyles.debtTitle,{color:c.title}]}>Задолженность учеников</Text><Text style={[themedStyles.debtHint,{color:c.muted}]}>Сумма долга по активным ученикам</Text></View>
+        <Text style={[themedStyles.debtTotal,{color:c.yellow}]}>{money(totalDebt)}</Text>
       </View>
-      <View style={[styles.noteBox,{backgroundColor:c.card,borderColor:c.border}]}><Text style={{fontSize:16,marginRight:9}}>☁️</Text><Text style={[styles.note,{color:c.muted}]}>Данные пока хранятся на этом устройстве. Облачная синхронизация будет подключена отдельным этапом.</Text></View>
+      <View style={[themedStyles.noteBox,{backgroundColor:c.card,borderColor:c.border}]}><Text style={{fontSize:16,marginRight:9}}>☁️</Text><Text style={[themedStyles.note,{color:c.muted}]}>Данные пока хранятся на этом устройстве. Облачная синхронизация будет подключена отдельным этапом.</Text></View>
     </ScrollView>
   );
 }

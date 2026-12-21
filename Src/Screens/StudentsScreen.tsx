@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useThemedStyles } from '../ThemeContext';
 import {
   Alert,
   Linking,
@@ -14,7 +15,7 @@ import {
   View,
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
-import { Appointment, Instructor, Payment, Student } from '../types';
+import { Appointment, Instructor, Methodist, Payment, Student } from '../types';
 import DatePickerField from '../Components/DatePickerField';
 
 type Props = {
@@ -23,6 +24,7 @@ type Props = {
   instructors?: Instructor[];
   appointments?: Appointment[];
   payments?: Payment[];
+  methodists?: Methodist[];
   theme?: 'dark'|'light';
 };
 
@@ -60,12 +62,14 @@ const emptyForm = {
   category: 'B',
   comment: '',
   instructorId: '',
+  methodistId: '',
   group: '',
   startDate: '',
   endDate: '',
 };
 
-export default function StudentsScreen({ students, onStudentsChange, instructors = [], appointments = [], payments = [], theme='dark' }: Props) {
+export default function StudentsScreen({ students, onStudentsChange, instructors = [], appointments = [], payments = [], methodists = [], theme='dark' }: Props) {
+  const themedStyles = useThemedStyles(styles);
   const dark=theme==='dark';
   const [items, setItems] = useState<Student[]>(students);
   const [query, setQuery] = useState('');
@@ -120,6 +124,7 @@ export default function StudentsScreen({ students, onStudentsChange, instructors
       category: student.category || 'B',
       comment: student.comment || '',
       instructorId: student.instructorId || '',
+      methodistId: student.methodistId || '',
       group: student.group || '',
       startDate: student.startDate || '',
       endDate: student.endDate || '',
@@ -142,7 +147,7 @@ export default function StudentsScreen({ students, onStudentsChange, instructors
     if (editingId) {
       updateItems(items.map((student) =>
         student.id === editingId
-          ? { ...student, fullName, phone: normalizePhone(form.phone), packageLessons, drivenHours, price, paid, category: form.category.trim(), comment: form.comment.trim(), instructorId: form.instructorId || undefined, photoUri:photoUri||undefined, group:form.group.trim(), startDate:form.startDate||undefined, endDate:form.endDate||undefined }
+          ? { ...student, fullName, phone: normalizePhone(form.phone), packageLessons, drivenHours, price, paid, category: form.category.trim(), comment: form.comment.trim(), instructorId: form.instructorId || undefined, methodistId: form.methodistId || undefined, photoUri:photoUri||undefined, group:form.group.trim(), startDate:form.startDate||undefined, endDate:form.endDate||undefined }
           : student
       ));
     } else {
@@ -158,6 +163,7 @@ export default function StudentsScreen({ students, onStudentsChange, instructors
         category: form.category.trim() || 'B',
         comment: form.comment.trim(),
         instructorId: form.instructorId || undefined,
+        methodistId: form.methodistId || undefined,
         photoUri:photoUri||undefined,
         group:form.group.trim(),startDate:form.startDate||undefined,endDate:form.endDate||undefined,
       };
@@ -190,24 +196,24 @@ export default function StudentsScreen({ students, onStudentsChange, instructors
 
   return (
     <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':'height'} keyboardVerticalOffset={Platform.OS==='ios'?72:18}>
-    <View style={[styles.screen,dark&&{backgroundColor:'#101216'}]}>
-      <Text style={[styles.title,dark&&{color:'#f8fafc'}]}>Ученики</Text>
+    <View style={[themedStyles.screen,dark&&{backgroundColor:'#101216'}]}>
+      <Text style={[themedStyles.title,dark&&{color:'#f8fafc'}]}>Ученики</Text>
       <TextInput
         value={query}
         onChangeText={setQuery}
         placeholder="Поиск по ФИО или телефону"
-        style={[styles.search,dark&&{backgroundColor:'#1b1d22',color:'#f8fafc',borderWidth:1,borderColor:'#30343b'}]}
+        style={[themedStyles.search,dark&&{backgroundColor:'#1b1d22',color:'#f8fafc',borderWidth:1,borderColor:'#30343b'}]}
       />
-      <View style={styles.toolbar}>
-        <TouchableOpacity style={styles.primaryButton} onPress={startAdd}>
-          <Text style={styles.primaryButtonText}>+ Добавить ученика</Text>
+      <View style={themedStyles.toolbar}>
+        <TouchableOpacity style={themedStyles.primaryButton} onPress={startAdd}>
+          <Text style={themedStyles.primaryButtonText}>+ Добавить ученика</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.secondaryButton} onPress={() => setShowArchived(!showArchived)}>
-          <Text style={styles.secondaryButtonText}>{showArchived ? 'Активные' : 'Архив'}</Text>
+        <TouchableOpacity style={themedStyles.secondaryButton} onPress={() => setShowArchived(!showArchived)}>
+          <Text style={themedStyles.secondaryButtonText}>{showArchived ? 'Активные' : 'Архив'}</Text>
         </TouchableOpacity>
       </View>
 
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.list} automaticallyAdjustKeyboardInsets={true}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={themedStyles.list} automaticallyAdjustKeyboardInsets={true}>
 
 
         {filtered.map((student) => {
@@ -215,70 +221,70 @@ export default function StudentsScreen({ students, onStudentsChange, instructors
           const remaining = Math.max(0, student.packageLessons - usedLessons);
           const debt = Math.max(0, student.price - student.paid);
           return (
-            <View key={student.id} style={[styles.card,dark&&{backgroundColor:'#1b1d22',borderWidth:1,borderColor:'#30343b'}]}>
-              <TouchableOpacity onPress={()=>setDetailStudent(student)} style={styles.studentCardHead}>{student.photoUri?<Image source={{uri:student.photoUri}} style={styles.studentAvatar}/>:<View style={styles.studentAvatarEmpty}><Text style={{fontSize:24}}>👤</Text></View>}<View style={{flex:1}}><Text style={[styles.name,dark&&{color:'#f8fafc'}]}>{student.fullName}</Text><Text style={styles.openCard}>Открыть карточку ученика ›</Text></View></TouchableOpacity>
-              <TouchableOpacity disabled={!student.phone} onPress={() => Linking.openURL(`tel:${phoneForDial(student.phone)}`)}><Text style={styles.phone}>{phoneForDisplay(student.phone)}</Text></TouchableOpacity>
-              <Text style={[styles.muted,dark&&{color:'#a1a1aa'}]}>Категория: {student.category || '—'}</Text>
-              {!!student.group&&<Text style={[styles.muted,dark&&{color:'#a1a1aa'}]}>Группа: {student.group}</Text>}<Text style={styles.remaining}>Осталось занятий: {remaining} из {student.packageLessons}</Text>
-              <Text style={[styles.muted,dark&&{color:'#a1a1aa'}]}>Проведено часов: {student.drivenHours} · Долг: {debt.toLocaleString('ru-RU')} ₽</Text>
-              <Text style={[styles.muted,dark&&{color:'#a1a1aa'}]}>Инструктор: {instructors.find((x) => x.id === student.instructorId)?.fullName || 'Не назначен'}</Text>
-              {!!student.comment && <Text style={[styles.commentText,dark&&{color:'#cbd5e1'}]}>{student.comment}</Text>}
-              <View style={styles.toolbar}>
-                <TouchableOpacity accessibilityRole="button" accessibilityLabel="Редактировать ученика" style={[styles.secondaryButton,{minWidth:42,alignItems:'center'}]} onPress={() => startEdit(student)}>
-                  <Text style={[styles.secondaryButtonText,{fontSize:19}]}>✎</Text>
+            <View key={student.id} style={[themedStyles.card,dark&&{backgroundColor:'#1b1d22',borderWidth:1,borderColor:'#30343b'}]}>
+              <TouchableOpacity onPress={()=>setDetailStudent(student)} style={themedStyles.studentCardHead}>{student.photoUri?<Image source={{uri:student.photoUri}} style={themedStyles.studentAvatar}/>:<View style={themedStyles.studentAvatarEmpty}><Text style={{fontSize:24}}>👤</Text></View>}<View style={{flex:1}}><Text style={[themedStyles.name,dark&&{color:'#f8fafc'}]}>{student.fullName}</Text><Text style={themedStyles.openCard}>Открыть карточку ученика ›</Text></View></TouchableOpacity>
+              <TouchableOpacity disabled={!student.phone} onPress={() => Linking.openURL(`tel:${phoneForDial(student.phone)}`)}><Text style={themedStyles.phone}>{phoneForDisplay(student.phone)}</Text></TouchableOpacity>
+              <Text style={[themedStyles.muted,dark&&{color:'#a1a1aa'}]}>Категория: {student.category || '—'}</Text>
+              {!!student.group&&<Text style={[themedStyles.muted,dark&&{color:'#a1a1aa'}]}>Группа: {student.group}</Text>}<Text style={themedStyles.remaining}>Осталось занятий: {remaining} из {student.packageLessons}</Text>
+              <Text style={[themedStyles.muted,dark&&{color:'#a1a1aa'}]}>Проведено часов: {student.drivenHours} · Долг: {debt.toLocaleString('ru-RU')} ₽</Text>
+              <Text style={[themedStyles.muted,dark&&{color:'#a1a1aa'}]}>Инструктор: {instructors.find((x) => x.id === student.instructorId)?.fullName || 'Не назначен'}</Text>
+              {!!student.comment && <Text style={[themedStyles.commentText,dark&&{color:'#cbd5e1'}]}>{student.comment}</Text>}
+              <View style={themedStyles.toolbar}>
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel="Редактировать ученика" style={[themedStyles.secondaryButton,{minWidth:42,alignItems:'center'}]} onPress={() => startEdit(student)}>
+                  <Text style={[themedStyles.secondaryButtonText,{fontSize:19}]}>✎</Text>
                 </TouchableOpacity>
                 {!showArchived && (
-                  <TouchableOpacity style={styles.secondaryButton} onPress={() => addHours(student)}>
-                    <Text style={styles.secondaryButtonText}>Занятие +2 часа</Text>
+                  <TouchableOpacity style={themedStyles.secondaryButton} onPress={() => addHours(student)}>
+                    <Text style={themedStyles.secondaryButtonText}>Занятие +2 часа</Text>
                   </TouchableOpacity>
                 )}
-                <TouchableOpacity style={styles.secondaryButton} onPress={() => toggleArchive(student)}>
-                  <Text style={styles.secondaryButtonText}>{student.archived ? 'Вернуть' : 'В архив'}</Text>
+                <TouchableOpacity style={themedStyles.secondaryButton} onPress={() => toggleArchive(student)}>
+                  <Text style={themedStyles.secondaryButtonText}>{student.archived ? 'Вернуть' : 'В архив'}</Text>
                 </TouchableOpacity>
               </View>
             </View>
           );
         })}
-        {filtered.length === 0 && <Text style={[styles.empty,dark&&{color:'#a1a1aa'}]}>Учеников пока нет.</Text>}
+        {filtered.length === 0 && <Text style={[themedStyles.empty,dark&&{color:'#a1a1aa'}]}>Учеников пока нет.</Text>}
       </ScrollView>
       <Modal visible={showForm} transparent animationType="slide" onRequestClose={() => setShowForm(false)}>
-        <View style={styles.modalOverlay}>
-          <KeyboardAvoidingView behavior={Platform.OS==='ios'?'padding':'height'} style={styles.modalKeyboard}>
-            <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.modalScroll}>
-          <View style={[styles.formCard,dark&&{backgroundColor:'#1b1d22',borderWidth:1,borderColor:'#30343b'}]}>
-            <Text style={[styles.formTitle,dark&&{color:'#f8fafc'}]}>{editingId ? 'Редактировать ученика' : 'Новый ученик'}</Text>
-            <TouchableOpacity onPress={pickPhoto} style={styles.photoPick}>{photoUri?<Image source={{uri:photoUri}} style={styles.studentAvatar}/>:<View style={styles.studentAvatarEmpty}><Text style={{fontSize:24}}>＋</Text><Text style={styles.openCard}>Добавить фото</Text></View>}</TouchableOpacity>
-            <Text style={[styles.fieldLabel,dark&&{color:'#cbd5e1'}]}>ФИО ученика *</Text>
-            <TextInput style={[styles.input,dark&&{backgroundColor:'#24262c',borderColor:'#3b4049',color:'#f8fafc'}]} placeholder="Фамилия Имя Отчество" value={form.fullName} onChangeText={(v) => setField('fullName', v)} />
-            <Text style={[styles.fieldLabel,dark&&{color:'#cbd5e1'}]}>Номер телефона</Text>
-            <TextInput style={[styles.input,dark&&{backgroundColor:'#24262c',borderColor:'#3b4049',color:'#f8fafc'}]} placeholder="+7 (___) ___ __ __" value={form.phone} onChangeText={(v) => setField('phone', v.replace(/[^0-9+() -]/g, '').slice(0, 20))} keyboardType="phone-pad" maxLength={20} />
-            <Text style={[styles.fieldLabel,dark&&{color:'#cbd5e1'}]}>Обучение</Text>
-            <View style={styles.twoColumns}>
-              <TextInput style={[styles.input, styles.half,dark&&{backgroundColor:'#24262c',borderColor:'#3b4049',color:'#f8fafc'}]} placeholder="Количество занятий" value={form.packageLessons} onChangeText={(v) => setField('packageLessons', v)} keyboardType="numeric" />
-              <TextInput style={[styles.input, styles.half,dark&&{backgroundColor:'#24262c',borderColor:'#3b4049',color:'#f8fafc'}]} placeholder="Проведено часов" value={form.drivenHours} onChangeText={(v) => setField('drivenHours', v)} keyboardType="numeric" />
+        <View style={themedStyles.modalOverlay}>
+          <KeyboardAvoidingView behavior={Platform.OS==='ios'?'padding':'height'} style={themedStyles.modalKeyboard}>
+            <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={themedStyles.modalScroll}>
+          <View style={[themedStyles.formCard,dark&&{backgroundColor:'#1b1d22',borderWidth:1,borderColor:'#30343b'}]}>
+            <Text style={[themedStyles.formTitle,dark&&{color:'#f8fafc'}]}>{editingId ? 'Редактировать ученика' : 'Новый ученик'}</Text>
+            <TouchableOpacity onPress={pickPhoto} style={themedStyles.photoPick}>{photoUri?<Image source={{uri:photoUri}} style={themedStyles.studentAvatar}/>:<View style={themedStyles.studentAvatarEmpty}><Text style={{fontSize:24}}>＋</Text><Text style={themedStyles.openCard}>Добавить фото</Text></View>}</TouchableOpacity>
+            <Text style={[themedStyles.fieldLabel,dark&&{color:'#cbd5e1'}]}>ФИО ученика *</Text>
+            <TextInput style={[themedStyles.input,dark&&{backgroundColor:'#24262c',borderColor:'#3b4049',color:'#f8fafc'}]} placeholder="Фамилия Имя Отчество" value={form.fullName} onChangeText={(v) => setField('fullName', v)} />
+            <Text style={[themedStyles.fieldLabel,dark&&{color:'#cbd5e1'}]}>Номер телефона</Text>
+            <TextInput style={[themedStyles.input,dark&&{backgroundColor:'#24262c',borderColor:'#3b4049',color:'#f8fafc'}]} placeholder="+7 (___) ___ __ __" value={form.phone} onChangeText={(v) => setField('phone', v.replace(/[^0-9+() -]/g, '').slice(0, 20))} keyboardType="phone-pad" maxLength={20} />
+            <Text style={[themedStyles.fieldLabel,dark&&{color:'#cbd5e1'}]}>Обучение</Text>
+            <View style={themedStyles.twoColumns}>
+              <TextInput style={[themedStyles.input, themedStyles.half,dark&&{backgroundColor:'#24262c',borderColor:'#3b4049',color:'#f8fafc'}]} placeholder="Количество занятий" value={form.packageLessons} onChangeText={(v) => setField('packageLessons', v)} keyboardType="numeric" />
+              <TextInput style={[themedStyles.input, themedStyles.half,dark&&{backgroundColor:'#24262c',borderColor:'#3b4049',color:'#f8fafc'}]} placeholder="Проведено часов" value={form.drivenHours} onChangeText={(v) => setField('drivenHours', v)} keyboardType="numeric" />
             </View>
-            <Text style={[styles.fieldLabel,dark&&{color:'#cbd5e1'}]}>Стоимость и оплата</Text>
-            <View style={styles.twoColumns}>
-              <TextInput style={[styles.input, styles.half,dark&&{backgroundColor:'#24262c',borderColor:'#3b4049',color:'#f8fafc'}]} placeholder="Стоимость, ₽" value={form.price} onChangeText={(v) => setField('price', v)} keyboardType="numeric" />
-              <TextInput style={[styles.input, styles.half,dark&&{backgroundColor:'#24262c',borderColor:'#3b4049',color:'#f8fafc'}]} placeholder="Оплачено, ₽" value={form.paid} onChangeText={(v) => setField('paid', v)} keyboardType="numeric" />
+            <Text style={[themedStyles.fieldLabel,dark&&{color:'#cbd5e1'}]}>Стоимость и оплата</Text>
+            <View style={themedStyles.twoColumns}>
+              <TextInput style={[themedStyles.input, themedStyles.half,dark&&{backgroundColor:'#24262c',borderColor:'#3b4049',color:'#f8fafc'}]} placeholder="Стоимость, ₽" value={form.price} onChangeText={(v) => setField('price', v)} keyboardType="numeric" />
+              <TextInput style={[themedStyles.input, themedStyles.half,dark&&{backgroundColor:'#24262c',borderColor:'#3b4049',color:'#f8fafc'}]} placeholder="Оплачено, ₽" value={form.paid} onChangeText={(v) => setField('paid', v)} keyboardType="numeric" />
             </View>
-            <Text style={[styles.fieldLabel,dark&&{color:'#cbd5e1'}]}>Категория водительских прав</Text>
-            <TextInput style={[styles.input,dark&&{backgroundColor:'#24262c',borderColor:'#3b4049',color:'#f8fafc'}]} placeholder="Например, B" value={form.category} onChangeText={(v) => setField('category', v)} />
-            <Text style={[styles.fieldLabel,dark&&{color:'#cbd5e1'}]}>Группа</Text><TextInput style={[styles.input,dark&&{backgroundColor:'#24262c',borderColor:'#3b4049',color:'#f8fafc'}]} placeholder="Например, Группа 12" value={form.group} onChangeText={(v)=>setField('group',v)}/>
+            <Text style={[themedStyles.fieldLabel,dark&&{color:'#cbd5e1'}]}>Категория водительских прав</Text>
+            <TextInput style={[themedStyles.input,dark&&{backgroundColor:'#24262c',borderColor:'#3b4049',color:'#f8fafc'}]} placeholder="Например, B" value={form.category} onChangeText={(v) => setField('category', v)} />
+            <Text style={[themedStyles.fieldLabel,dark&&{color:'#cbd5e1'}]}>Группа</Text><TextInput style={[themedStyles.input,dark&&{backgroundColor:'#24262c',borderColor:'#3b4049',color:'#f8fafc'}]} placeholder="Например, Группа 12" value={form.group} onChangeText={(v)=>setField('group',v)}/>
             <DatePickerField label="Дата начала обучения" value={form.startDate} onChange={(v)=>setField('startDate',v)} dark={dark}/><DatePickerField label="Дата окончания обучения" value={form.endDate} onChange={(v)=>setField('endDate',v)} dark={dark}/>
-            <Text style={[styles.assignmentLabel,dark&&{color:'#cbd5e1'}]}>Инструктор</Text>
-            <View style={styles.assignmentRow}>
-              <TouchableOpacity style={[styles.assignmentChip, !form.instructorId && styles.assignmentChipActive]} onPress={() => setField('instructorId', '')}><Text style={styles.assignmentText}>Не назначен</Text></TouchableOpacity>
-              {instructors.map((instructor) => <TouchableOpacity key={instructor.id} style={[styles.assignmentChip, form.instructorId === instructor.id && styles.assignmentChipActive]} onPress={() => setField('instructorId', instructor.id)}><Text style={styles.assignmentText}>{instructor.fullName}</Text></TouchableOpacity>)}
+            <Text style={[themedStyles.assignmentLabel,dark&&{color:'#cbd5e1'}]}>Инструктор</Text>
+            <View style={themedStyles.assignmentRow}>
+              <TouchableOpacity style={[themedStyles.assignmentChip, !form.instructorId && themedStyles.assignmentChipActive]} onPress={() => setField('instructorId', '')}><Text style={themedStyles.assignmentText}>Не назначен</Text></TouchableOpacity>
+              {instructors.map((instructor) => <TouchableOpacity key={instructor.id} style={[themedStyles.assignmentChip, form.instructorId === instructor.id && themedStyles.assignmentChipActive]} onPress={() => setField('instructorId', instructor.id)}><Text style={themedStyles.assignmentText}>{instructor.fullName}</Text></TouchableOpacity>)}
             </View>
-            <Text style={[styles.fieldLabel,dark&&{color:'#cbd5e1'}]}>Комментарий</Text>
-            <TextInput style={[styles.input, styles.comment,dark&&{backgroundColor:'#24262c',borderColor:'#3b4049',color:'#f8fafc'}]} placeholder="Дополнительная информация" value={form.comment} onChangeText={(v) => setField('comment', v)} multiline />
-            <View style={styles.toolbar}>
-              <TouchableOpacity style={styles.primaryButton} onPress={saveStudent}>
-                <Text style={styles.primaryButtonText}>Сохранить</Text>
+            <Text style={[themedStyles.fieldLabel,dark&&{color:'#cbd5e1'}]}>Комментарий</Text>
+            <TextInput style={[themedStyles.input, themedStyles.comment,dark&&{backgroundColor:'#24262c',borderColor:'#3b4049',color:'#f8fafc'}]} placeholder="Дополнительная информация" value={form.comment} onChangeText={(v) => setField('comment', v)} multiline />
+            <View style={themedStyles.toolbar}>
+              <TouchableOpacity style={themedStyles.primaryButton} onPress={saveStudent}>
+                <Text style={themedStyles.primaryButtonText}>Сохранить</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={styles.secondaryButton} onPress={() => { setEditingId(null); setForm(emptyForm); setShowForm(false); }}>
-                <Text style={styles.secondaryButtonText}>Отмена</Text>
+              <TouchableOpacity style={themedStyles.secondaryButton} onPress={() => { setEditingId(null); setForm(emptyForm); setShowForm(false); }}>
+                <Text style={themedStyles.secondaryButtonText}>Отмена</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -286,9 +292,9 @@ export default function StudentsScreen({ students, onStudentsChange, instructors
           </KeyboardAvoidingView>
         </View>
       </Modal>
-      <Modal visible={!!detailStudent} transparent animationType="slide" onRequestClose={()=>setDetailStudent(null)}><View style={styles.modalOverlay}><ScrollView contentContainerStyle={styles.detailScroll}><View style={[styles.formCard,dark&&{backgroundColor:'#1b1d22',borderColor:'#3b4049'}]}>{!!detailStudent&&<>
-        <View style={styles.detailHead}>{detailStudent.photoUri?<Image source={{uri:detailStudent.photoUri}} style={styles.detailPhoto}/>:<View style={styles.detailPhotoEmpty}><Text style={{fontSize:30}}>👤</Text></View>}<View style={{flex:1}}><Text style={[styles.formTitle,dark&&{color:'#f8fafc'}]}>{detailStudent.fullName}</Text><Text style={styles.phone}>{phoneForDisplay(detailStudent.phone)}</Text><Text style={styles.muted}>Категория: {detailStudent.category||'—'} · Группа: {detailStudent.group||'—'}</Text><Text style={styles.muted}>Обучение: {detailStudent.startDate?detailStudent.startDate.split('-').reverse().join('.'):'—'} — {detailStudent.endDate?detailStudent.endDate.split('-').reverse().join('.'):'—'}</Text></View></View>
-        {!!detailStudent.group&&<Text style={[styles.muted,dark&&{color:'#a1a1aa'}]}>Группа: {detailStudent.group}</Text>}<Text style={styles.remaining}>Осталось занятий: {Math.max(0,detailStudent.packageLessons-Math.floor(detailStudent.drivenHours/2))} из {detailStudent.packageLessons}</Text><Text style={styles.muted}>Проведено: {Math.floor(detailStudent.drivenHours/2)} занятий · {detailStudent.drivenHours} часов</Text><Text style={styles.muted}>Стоимость: {detailStudent.price.toLocaleString('ru-RU')} ₽ · Оплачено: {detailStudent.paid.toLocaleString('ru-RU')} ₽ · Долг: {Math.max(0,detailStudent.price-detailStudent.paid).toLocaleString('ru-RU')} ₽</Text><Text style={styles.sectionTitle}>История занятий</Text>{appointments.filter(a=>a.studentId===detailStudent.id).sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time)).map(a=><View key={a.id} style={styles.historyRow}><Text style={styles.historyMain}>{a.date.split('-').reverse().join('.')} · {a.time} · {a.duration} ч</Text><Text style={styles.muted}>{a.status} · {instructors.find(i=>i.id===a.instructorId)?.fullName||'Инструктор не указан'}</Text></View>)}{appointments.filter(a=>a.studentId===detailStudent.id).length===0&&<Text style={styles.muted}>Записей пока нет.</Text>}<Text style={styles.sectionTitle}>Платежи</Text>{payments.filter(p=>p.studentId===detailStudent.id||p.studentName===detailStudent.fullName).sort((a,b)=>b.date.localeCompare(a.date)).map(p=><View key={p.id} style={styles.historyRow}><Text style={styles.historyMain}>{p.date.split('-').reverse().join('.')} · {p.amount.toLocaleString('ru-RU')} ₽</Text>{!!p.method&&<Text style={styles.muted}>Способ оплаты: {p.method}</Text>}{!!p.note&&<Text style={styles.muted}>{p.note}</Text>}</View>)}{payments.filter(p=>p.studentId===detailStudent.id||p.studentName===detailStudent.fullName).length===0&&<Text style={styles.muted}>Платежей пока нет.</Text>}<View style={styles.toolbar}><TouchableOpacity accessibilityRole="button" accessibilityLabel="Редактировать карточку ученика" style={styles.primaryButton} onPress={()=>{const st=detailStudent;setDetailStudent(null);startEdit(st);}}><Text style={styles.primaryButtonText}>✎</Text></TouchableOpacity><TouchableOpacity style={styles.secondaryButton} onPress={()=>setDetailStudent(null)}><Text style={styles.secondaryButtonText}>Закрыть</Text></TouchableOpacity></View>
+      <Modal visible={!!detailStudent} transparent animationType="slide" onRequestClose={()=>setDetailStudent(null)}><View style={themedStyles.modalOverlay}><ScrollView contentContainerStyle={themedStyles.detailScroll}><View style={[themedStyles.formCard,dark&&{backgroundColor:'#1b1d22',borderColor:'#3b4049'}]}>{!!detailStudent&&<>
+        <View style={themedStyles.detailHead}>{detailStudent.photoUri?<Image source={{uri:detailStudent.photoUri}} style={themedStyles.detailPhoto}/>:<View style={themedStyles.detailPhotoEmpty}><Text style={{fontSize:30}}>👤</Text></View>}<View style={{flex:1}}><Text style={[themedStyles.formTitle,dark&&{color:'#f8fafc'}]}>{detailStudent.fullName}</Text><Text style={themedStyles.phone}>{phoneForDisplay(detailStudent.phone)}</Text><Text style={themedStyles.muted}>Категория: {detailStudent.category||'—'} · Группа: {detailStudent.group||'—'}</Text><Text style={themedStyles.muted}>Инструктор: {instructors.find(x=>x.id===detailStudent.instructorId)?.fullName||'Не назначен'}</Text><Text style={themedStyles.muted}>Методист: {methodists.find(x=>x.id===detailStudent.methodistId)?.fullName||'Не назначен'}</Text><Text style={themedStyles.muted}>Статус: {detailStudent.archived?'В архиве':'Обучается'}</Text><Text style={themedStyles.muted}>Обучение: {detailStudent.startDate?detailStudent.startDate.split('-').reverse().join('.'):'—'} — {detailStudent.endDate?detailStudent.endDate.split('-').reverse().join('.'):'—'}</Text></View></View>
+        {!!detailStudent.group&&<Text style={[themedStyles.muted,dark&&{color:'#a1a1aa'}]}>Группа: {detailStudent.group}</Text>}<Text style={themedStyles.remaining}>Осталось занятий: {Math.max(0,detailStudent.packageLessons-Math.floor(detailStudent.drivenHours/2))} из {detailStudent.packageLessons}</Text><Text style={themedStyles.muted}>Проведено: {Math.floor(detailStudent.drivenHours/2)} занятий · {detailStudent.drivenHours} часов</Text><Text style={themedStyles.muted}>Стоимость: {detailStudent.price.toLocaleString('ru-RU')} ₽ · Оплачено: {detailStudent.paid.toLocaleString('ru-RU')} ₽ · Долг: {Math.max(0,detailStudent.price-detailStudent.paid).toLocaleString('ru-RU')} ₽</Text><Text style={themedStyles.sectionTitle}>История занятий</Text>{appointments.filter(a=>a.studentId===detailStudent.id).sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time)).map(a=><View key={a.id} style={themedStyles.historyRow}><Text style={themedStyles.historyMain}>{a.date.split('-').reverse().join('.')} · {a.time} · {a.duration} ч</Text><Text style={themedStyles.muted}>{a.status} · {instructors.find(i=>i.id===a.instructorId)?.fullName||'Инструктор не указан'}</Text></View>)}{appointments.filter(a=>a.studentId===detailStudent.id).length===0&&<Text style={themedStyles.muted}>Записей пока нет.</Text>}<Text style={themedStyles.sectionTitle}>Платежи</Text>{payments.filter(p=>p.studentId===detailStudent.id||p.studentName===detailStudent.fullName).sort((a,b)=>b.date.localeCompare(a.date)).map(p=><View key={p.id} style={themedStyles.historyRow}><Text style={themedStyles.historyMain}>{p.date.split('-').reverse().join('.')} · {p.amount.toLocaleString('ru-RU')} ₽</Text>{!!p.method&&<Text style={themedStyles.muted}>Способ оплаты: {p.method}</Text>}{!!p.note&&<Text style={themedStyles.muted}>{p.note}</Text>}</View>)}{payments.filter(p=>p.studentId===detailStudent.id||p.studentName===detailStudent.fullName).length===0&&<Text style={themedStyles.muted}>Платежей пока нет.</Text>}<View style={themedStyles.toolbar}><TouchableOpacity accessibilityRole="button" accessibilityLabel="Редактировать карточку ученика" style={themedStyles.primaryButton} onPress={()=>{const st=detailStudent;setDetailStudent(null);startEdit(st);}}><Text style={themedStyles.primaryButtonText}>✎</Text></TouchableOpacity><TouchableOpacity style={themedStyles.secondaryButton} onPress={()=>setDetailStudent(null)}><Text style={themedStyles.secondaryButtonText}>Закрыть</Text></TouchableOpacity></View>
       </>}</View></ScrollView></View></Modal>
     </View>
     </KeyboardAvoidingView>

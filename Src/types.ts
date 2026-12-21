@@ -17,8 +17,14 @@ export type Appointment = {
   instructorId?: string; lessonDeducted?: boolean; completedAt?: string;
 };
 export type DailyCash = { date: string; openingBalance: number };
+export type SchoolProfile = {
+  legalForm?: string; fullName?: string; shortName?: string; inn?: string; ogrn?: string; kpp?: string;
+  phone?: string; email?: string; website?: string; director?: string; directorPhone?: string; directorEmail?: string;
+  legalAddress?: string; actualAddress?: string; trainingAddress?: string; bankName?: string; bik?: string;
+  bankAccount?: string; correspondentAccount?: string; notes?: string; logoUri?: string;
+};
 export type AppData = {
   students: Student[]; expenses: Expense[]; payments: Payment[]; appointments: Appointment[];
   instructors?: Instructor[]; workSlots?: WorkSlot[]; methodists?: Methodist[];
-  vehicles?: Vehicle[]; records?: SchoolRecord[]; messages?: ChatMessage[]; dailyCash?: DailyCash[];
+  vehicles?: Vehicle[]; records?: SchoolRecord[]; messages?: ChatMessage[]; dailyCash?: DailyCash[]; school?: SchoolProfile;
 };

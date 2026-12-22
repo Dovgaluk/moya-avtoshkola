@@ -40,7 +40,7 @@ export default function HomeScreen({ data, theme = 'dark' }: { data: AppData; th
       <View style={themedStyles.sectionHead}><Text style={[themedStyles.sectionTitle,{color:c.title}]}>Показатели автошколы</Text><Text style={[themedStyles.sectionCaption,{color:c.muted}]}>Всего</Text></View>
       <View style={themedStyles.grid}>
         <Stat dark={dark} label="Активные ученики" value={active.length} />
-        <Stat dark={dark} label="Всего инструкторов" value={data.instructors.length} />
+        <Stat dark={dark} label="Всего инструкторов" value={data.instructors?.length||0} />
         <Stat dark={dark} label="Автомобили" value={data.vehicles?.length||0} />
         <Stat dark={dark} label="Методисты" value={data.methodists?.length||0} />
       </View>

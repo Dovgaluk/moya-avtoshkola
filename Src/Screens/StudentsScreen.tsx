@@ -25,6 +25,7 @@ type Props = {
   students: Student[];
   onStudentsChange?: (students: Student[]) => void;
   onPaymentsChange?: (payments: Payment[]) => void;
+  onAppointmentsChange?: (appointments: Appointment[]) => void;
   instructors?: Instructor[];
   appointments?: Appointment[];
   payments?: Payment[];
@@ -50,16 +51,18 @@ const phoneForDisplay = (value: string) => {
   const digits = value.replace(/\D/g, '');
   if (!digits) return 'Телефон не указан';
   if (digits.length === 11 && (digits[0] === '7' || digits[0] === '8')) {
-    return `+7 (${digits.slice(1, 4)}) ${digits.slice(4, 7)} ${digits.slice(7, 9)} ${digits.slice(9, 11)}`;
+    return '+7 (***) *** ** **';
   }
-  if (digits.length === 10) return `+7 (${digits.slice(0, 3)}) ${digits.slice(3, 6)} ${digits.slice(6, 8)} ${digits.slice(8, 10)}`;
+  if (digits.length === 10) return '+7 (***) *** ** **';
   return value;
 };
 
 const normHeader=(v:any)=>String(v??'').toLowerCase().replace(/[ё]/g,'е').replace(/[^a-zа-я0-9]/gi,'');
-const headerAliases:Record<string,string[]>={fullName:['фио','ф','фамилияимяотчество','ученик','фамилияимя','fullname','name'],phone:['телефон','номер телефона','номер','phone'],group:['группа','номер группы','group'],startDate:['датаначала','началообучения','датаоформления','startdate'],endDate:['датаокончания','окончаниеобучения','enddate'],price:['стоимость','суммаобучения','ценакурса','price'],paid:['оплачено','всегооплачено','оплата','paid'],drivenHours:['часовпроведено','проведеночасов','часы','drivenhours'],packageLessons:['количествозанятий','всегозанятий','занятий','курс','packagelessons'],category:['категория','категорияправ','category'],comment:['комментарий','примечание','коммент','comment'],instructor:['инструктор','фиоинструктора','instructor'],paymentDate:['датаплатежа','датаплатежа','датавнесения','paymentdate'],paymentAmount:['суммаплатежа','внесено','суммаоплаты','paymentamount'],paymentMethod:['способоплаты','методоплаты','paymentmethod']};
-const excelDate=(v:any)=>{if(v===undefined||v===null||v==='')return '';if(typeof v==='number'){const d=XLSX.SSF.parse_date_code(v);return d?`${String(d.y).padStart(4,'0')}-${String(d.m).padStart(2,'0')}-${String(d.d).padStart(2,'0')}`:'';}const raw=String(v).trim();const m=raw.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/);if(m)return `${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;const ru=raw.toLowerCase().match(/^(\d{1,2})\s+([а-яё]+)\s+(\d{4})/);if(ru){const months:Record<string,string>={января:'01',январь:'01',февраля:'02',февраль:'02',марта:'03',март:'03',апреля:'04',апрель:'04',мая:'05',май:'05',июня:'06',июнь:'06',июля:'07',июль:'07',августа:'08',август:'08',сентября:'09',сентябрь:'09',октября:'10',октябрь:'10',ноября:'11',ноябрь:'11',декабря:'12',декабрь:'12'};const mm=months[ru[2]];if(mm)return `${ru[3]}-${mm}-${ru[1].padStart(2,'0')}`;}const d=new Date(raw);if(!Number.isNaN(d.getTime()))return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;return raw};
+const headerAliases:Record<string,string[]>={fullName:['фио','ф','фамилияимяотчество','ученик','фамилияимя','fullname','name'],phone:['телефон','тел','номертел','номер телефона','номер','phone'],group:['группа','номер группы','group'],startDate:['датаначала','датаначалаобучения','началообучения','датаоформления','startdate'],endDate:['датаокончания','окончаниеобучения','обучениезакончено','enddate'],price:['стоимость','стоимостькурса','суммаобучения','ценакурса','price'],paid:['оплачено','всегооплачено','оплата','paid'],debt:['долг','задолженность','debt'],drivenHours:['часовпроведено','проведеночасов','часы','drivenhours'],packageLessons:['количествозанятий','всегозанятий','занятий','курс','packagelessons'],category:['категория','категорияправ','category'],comment:['комментарий','примечание','коммент','comment'],instructor:['инструктор','фиоинструктора','instructor'],paymentDate:['датаплатежа','датаоплаты','датавнесения','paymentdate'],paymentAmount:['суммаплатежа','внесено','суммаоплаты','paymentamount'],paymentMethod:['способоплаты','методоплаты','paymentmethod'],completedLessons:['проведенозанятий','проведенозанятия','проведенуроков','проведеноуроков','completedlessons'],remainingLessons:['осталосьзанятий','осталосьуроков','остатокзанятий','remaininglessons'],lessonDate:['дата','датазанятия','датаурока','lessondate'],lessonTime:['время','времязанятия','времяурока','lessontime'],lessonNote:['заметки','комментарийзанятия','lessonnotes']};
+const validISODate=(value:string)=>{const m=value.match(/^(\d{4})-(\d{2})-(\d{2})$/);if(!m)return false;const y=Number(m[1]),mo=Number(m[2]),d=Number(m[3]);const date=new Date(Date.UTC(y,mo-1,d));return date.getUTCFullYear()===y&&date.getUTCMonth()===mo-1&&date.getUTCDate()===d;};
+const excelDate=(v:any)=>{if(v===undefined||v===null||v==='')return '';let result='';if(typeof v==='number'){const d=XLSX.SSF.parse_date_code(v);if(!d)return '';result=`${String(d.y).padStart(4,'0')}-${String(d.m).padStart(2,'0')}-${String(d.d).padStart(2,'0')}`;}else{const raw=String(v).trim();const m=raw.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/);if(m)result=`${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;else{const ru=raw.toLowerCase().match(/^(\d{1,2})\s+([а-яё]+)\s+(\d{4})/);if(ru){const months:Record<string,string>={января:'01',январь:'01',февраля:'02',февраль:'02',марта:'03',март:'03',апреля:'04',апрель:'04',мая:'05',май:'05',июня:'06',июнь:'06',июля:'07',июль:'07',августа:'08',август:'08',сентября:'09',сентябрь:'09',октября:'10',октябрь:'10',ноября:'11',ноябрь:'11',декабря:'12',декабрь:'12'};const mm=months[ru[2]];if(mm)result=`${ru[3]}-${mm}-${ru[1].padStart(2,'0')}`;}if(!result){const d=new Date(raw);if(!Number.isNaN(d.getTime()))result=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}}}return validISODate(result)?result:'';};
 const num=(v:any)=>{const n=Number(String(v??'').replace(/\s/g,'').replace(',','.').replace(/[^0-9.-]/g,''));return Number.isFinite(n)?Math.max(0,n):0;};
+const excelTime=(v:any)=>{if(v===undefined||v===null||v==='')return '';if(typeof v==='number'){const minutes=Math.round(v*1440);return `${String(Math.floor(minutes/60)%24).padStart(2,'0')}:${String(minutes%60).padStart(2,'0')}`;}const m=String(v).trim().match(/^(\d{1,2})[:.](\d{2})/);if(!m)return '';const h=Number(m[1]),min=Number(m[2]);return h<24&&min<60?`${String(h).padStart(2,'0')}:${String(min).padStart(2,'0')}`:'';};
 
 const emptyForm = {
   fullName: '',
@@ -77,7 +80,7 @@ const emptyForm = {
   endDate: '',
 };
 
-export default function StudentsScreen({ students, onStudentsChange, instructors = [], appointments = [], payments = [], methodists = [], onPaymentsChange, theme='dark' }: Props) {
+export default function StudentsScreen({ students, onStudentsChange, instructors = [], appointments = [], payments = [], methodists = [], onPaymentsChange, onAppointmentsChange, theme='dark' }: Props) {
   const themedStyles = useThemedStyles(styles);
   const dark=theme==='dark';
   const [items, setItems] = useState<Student[]>(students);
@@ -88,6 +91,14 @@ export default function StudentsScreen({ students, onStudentsChange, instructors
   const [form, setForm] = useState(emptyForm);
   const [photoUri,setPhotoUri]=useState('');
   const [detailStudent,setDetailStudent]=useState<Student|null>(null);
+  const [importPreview,setImportPreview]=useState<{students:Student[];payments:Payment[];appointments:Appointment[];summaryLessons:number;duplicates:number;invalid:number;errors:{row:number;reason:string}[]}|null>(null);
+  const [assignInstructor,setAssignInstructor]=useState(false);
+  const [assignMethodist,setAssignMethodist]=useState(false);
+  const [leaveUnassigned,setLeaveUnassigned]=useState(true);
+  const [importInstructorId,setImportInstructorId]=useState('');
+  const [importMethodistId,setImportMethodistId]=useState('');
+  const [instructorSearch,setInstructorSearch]=useState('');
+  const [methodistSearch,setMethodistSearch]=useState('');
   const pickPhoto=async()=>{try{const permission=await ImagePicker.requestMediaLibraryPermissionsAsync();if(!permission.granted){Alert.alert('Нет доступа к фото','Разреши доступ к галерее в настройках телефона.');return;}const result=await ImagePicker.launchImageLibraryAsync({mediaTypes:['images'],allowsEditing:true,aspect:[1,1],quality:0.8});if(!result.canceled&&result.assets[0])setPhotoUri(result.assets[0].uri);}catch{Alert.alert('Ошибка','Не удалось открыть галерею.');}};
 
   useEffect(() => {
@@ -105,26 +116,79 @@ export default function StudentsScreen({ students, onStudentsChange, instructors
       if(picked.canceled||!picked.assets?.[0]?.uri)return;
       const base64=await FileSystem.readAsStringAsync(picked.assets[0].uri,{encoding:FileSystem.EncodingType.Base64});
       const workbook=XLSX.read(base64,{type:'base64',cellDates:false});
-      const sheet=workbook.Sheets[workbook.SheetNames[0]];
-      const rows=XLSX.utils.sheet_to_json<Record<string,any>>(sheet,{defval:'',raw:true});
+      let rows:Record<string,any>[]=[];let sourceHeaders:string[]=[];
+      for(const sheetName of workbook.SheetNames){const sheet=workbook.Sheets[sheetName];const candidate=XLSX.utils.sheet_to_json<Record<string,any>>(sheet,{defval:'',raw:true});if(candidate.length){rows=candidate;sourceHeaders=Object.keys(candidate[0]);break;}}
       if(!rows.length)throw new Error('В выбранном файле нет строк с данными.');
-      const sourceHeaders=Object.keys(rows[0]);
-      const find=(row:Record<string,any>,key:string)=>{const aliases=headerAliases[key]||[];const actual=sourceHeaders.find(h=>aliases.map(normHeader).includes(normHeader(h)));return actual?row[actual]:'';};
-      const incoming:Student[]=[];const importedPayments:Payment[]=[];let skipped=0,invalid=0;
-      const existingKeys=new Set(items.flatMap(st=>[st.phone?`p:${normalizePhone(st.phone)}`:'',`n:${st.fullName.trim().toLowerCase().replace(/\s+/g,' ')}`]).filter(Boolean));
-      for(const row of rows){
-        const fullName=String(find(row,'fullName')||'').trim();if(!fullName){invalid++;continue;}
-        const phone=normalizePhone(String(find(row,'phone')||''));const nameKey=`n:${fullName.toLowerCase().replace(/\s+/g,' ')}`;const phoneKey=phone?`p:${phone}`:'';
-        if(existingKeys.has(nameKey)||(phoneKey&&existingKeys.has(phoneKey))){skipped++;continue;}existingKeys.add(nameKey);if(phoneKey)existingKeys.add(phoneKey);
-        const instructorName=String(find(row,'instructor')||'').trim().toLowerCase();const instructor=instructors.find(x=>x.fullName.trim().toLowerCase()===instructorName)||instructors.find(x=>x.fullName.toLowerCase().includes('довгалюк')&&x.fullName.toLowerCase().includes('виктор'));
-        const paid=num(find(row,'paid'));const paymentAmount=num(find(row,'paymentAmount'));const paymentDate=excelDate(find(row,'paymentDate'));
-        const student:Student={id:`import-${Date.now()}-${incoming.length}-${Math.random().toString(36).slice(2,7)}`,fullName,phone,packageLessons:num(find(row,'packageLessons'))||25,drivenHours:num(find(row,'drivenHours')),archived:false,paid:paid||paymentAmount,price:num(find(row,'price')),category:String(find(row,'category')||'B'),comment:String(find(row,'comment')||''),group:String(find(row,'group')||''),startDate:excelDate(find(row,'startDate'))||undefined,endDate:excelDate(find(row,'endDate'))||undefined,instructorId:instructor?.id};
-        incoming.push(student);
-        if(paymentAmount>0&&paymentDate)importedPayments.push({id:`import-payment-${student.id}`,date:paymentDate,studentName:fullName,studentId:student.id,amount:paymentAmount,note:'Импорт из Excel',method:String(find(row,'paymentMethod')||'')||undefined});
+      const find=(row:Record<string,any>,key:string)=>{const aliases=(headerAliases[key]||[]).map(normHeader);const actual=sourceHeaders.find(h=>aliases.includes(normHeader(h))&&row[h]!==undefined&&row[h]!==null&&String(row[h]).trim()!=='');return actual?row[actual]:'';};
+      const incoming:Student[]=[];const importedPayments:Payment[]=[];const importedAppointments:Appointment[]=[];let summaryLessons=0;let skipped=0,invalid=0;const rowErrors:{row:number;reason:string}[]=[];
+      const existingByName=new Map<string,Student>(items.map(st=>[st.fullName.trim().toLowerCase().replace(/\s+/g,' '),st] as [string,Student]));
+      const existingByPhone=new Map<string,Student>(items.filter(st=>st.phone).map(st=>[normalizePhone(st.phone),st] as [string,Student]));
+      let currentStudent:Student|null=null;
+      const paymentExists=(studentId:string,studentName:string,date:string,amount:number)=>payments.some(p=>(p.studentId===studentId||(!p.studentId&&p.studentName.trim().toLowerCase()===studentName.trim().toLowerCase()))&&p.date===date&&p.amount===amount)||importedPayments.some(p=>p.studentId===studentId&&p.date===date&&p.amount===amount);
+      const appointmentExists=(studentId:string,studentName:string,date:string,time:string)=>appointments.some(a=>(a.studentId===studentId||(!a.studentId&&a.studentName.trim().toLowerCase()===studentName.trim().toLowerCase()))&&a.date===date&&a.time===time)||importedAppointments.some(a=>a.studentId===studentId&&a.date===date&&a.time===time);
+      for(let rowIndex=0;rowIndex<rows.length;rowIndex++){
+        const row=rows[rowIndex];
+        try{
+          const fullName=String(find(row,'fullName')||'').trim();
+          const phone=normalizePhone(String(find(row,'phone')||''));
+          if(fullName){
+            const nameKey=fullName.toLowerCase().replace(/\s+/g,' ');
+            const existing=(phone?existingByPhone.get(phone):undefined)||existingByName.get(nameKey);
+            if(existing){currentStudent=existing;skipped++;}
+            else{
+              const rawPaid=find(row,'paid'),rawDebt=find(row,'debt'),rawPrice=find(row,'price');
+              for(const [label,value] of [['Оплачено',rawPaid],['Долг',rawDebt],['Стоимость',rawPrice]] as [string,any][])if(String(value??'').trim()!==''&&num(value)===0&&!/^0+(?:[,.]0+)?$/.test(String(value).trim()))rowErrors.push({row:rowIndex+2,reason:`Поле «${label}» содержит нечисловое значение — принято за 0`});
+              const completedLessons=num(find(row,'completedLessons'));
+              const remainingLessons=num(find(row,'remainingLessons'));
+              const explicitHours=num(find(row,'drivenHours'));
+              const explicitPackage=num(find(row,'packageLessons'));
+              const packageLessons=explicitPackage||((completedLessons+remainingLessons)>0?completedLessons+remainingLessons:25);
+              const instructorName=String(find(row,'instructor')||'').trim().toLowerCase();
+              const sourceInstructor=instructors.find(x=>x.fullName.trim().toLowerCase()===instructorName);
+              currentStudent={id:`import-${Date.now()}-${incoming.length}-${Math.random().toString(36).slice(2,7)}`,fullName,phone,packageLessons,drivenHours:explicitHours||completedLessons*2,archived:false,paid:num(find(row,'paid')),price:num(find(row,'price'))||(num(find(row,'paid'))+num(find(row,'debt'))),category:String(find(row,'category')||'B'),comment:String(find(row,'comment')||''),group:String(find(row,'group')||''),startDate:excelDate(find(row,'startDate'))||undefined,endDate:excelDate(find(row,'endDate'))||undefined,instructorId:sourceInstructor?.id};
+              incoming.push(currentStudent);summaryLessons+=Math.floor(currentStudent.drivenHours/2);existingByName.set(nameKey,currentStudent);if(phone)existingByPhone.set(phone,currentStudent);
+            }
+            const startRaw=find(row,'startDate'),endRaw=find(row,'endDate');
+            if(startRaw&&!excelDate(startRaw))rowErrors.push({row:rowIndex+2,reason:'Некорректная дата начала обучения — значение пропущено'});
+            if(endRaw&&!excelDate(endRaw))rowErrors.push({row:rowIndex+2,reason:'Некорректная дата окончания обучения — значение пропущено'});
+          }
+          const hasPayment=String(find(row,'paymentDate')??'').trim()!==''||String(find(row,'paymentAmount')??'').trim()!=='';
+          const hasLesson=String(find(row,'lessonDate')??'').trim()!==''||String(find(row,'lessonTime')??'').trim()!=='';
+          const rowHasAny=Object.values(row).some(v=>v!==''&&v!==null&&v!==undefined);
+          if(!currentStudent){if(rowHasAny&&!fullName){invalid++;rowErrors.push({row:rowIndex+2,reason:'Строка содержит данные, но не привязана к ученику'});}continue;}
+          if(hasPayment){
+            const rawDate=find(row,'paymentDate');const rawAmount=find(row,'paymentAmount');const paymentDate=excelDate(rawDate);const amount=num(rawAmount);
+            if(rawDate&& !paymentDate)rowErrors.push({row:rowIndex+2,reason:'Некорректная дата платежа — платёж пропущен'});if(amount>0&&!rawDate)rowErrors.push({row:rowIndex+2,reason:'Не указана дата платежа — платёж пропущен'});if(rawDate&&amount<=0&&!String(rawAmount??'').trim())rowErrors.push({row:rowIndex+2,reason:'Не указана сумма платежа — платёж пропущен'});
+            if(String(rawAmount??'').trim()!==''&&amount===0&&!/^0+(?:[,.]0+)?$/.test(String(rawAmount).trim()))rowErrors.push({row:rowIndex+2,reason:'Сумма платежа не является числом — платёж пропущен'});
+            if(amount>0&&paymentDate){if(paymentExists(currentStudent.id,currentStudent.fullName,paymentDate,amount))skipped++;else importedPayments.push({id:`import-payment-${currentStudent.id}-${paymentDate}-${importedPayments.length}`,date:paymentDate,studentName:currentStudent.fullName,studentId:currentStudent.id,amount,note:'Импорт из Excel',kind:'course',instructorId:currentStudent.instructorId,instructorName:instructors.find(i=>i.id===currentStudent!.instructorId)?.fullName});}
+          }
+          if(hasLesson){
+            const rawDate=find(row,'lessonDate');const rawTime=find(row,'lessonTime');const lessonDate=excelDate(rawDate);const parsedTime=excelTime(rawTime);const lessonTime=parsedTime||'—';
+            if(rawDate&&!lessonDate)rowErrors.push({row:rowIndex+2,reason:'Некорректная дата занятия — запись пропущена'});if(!rawDate&&rawTime)rowErrors.push({row:rowIndex+2,reason:'Не указана дата занятия — запись пропущена'});
+            if(rawTime&&!parsedTime)rowErrors.push({row:rowIndex+2,reason:'Некорректное время занятия — запись пропущена'});if(!rawTime&&lessonDate)rowErrors.push({row:rowIndex+2,reason:'Время занятия не указано — дата сохранена без времени'});
+            if(lessonDate&&(!rawTime||parsedTime)){if(appointmentExists(currentStudent.id,currentStudent.fullName,lessonDate,lessonTime))skipped++;else importedAppointments.push({id:`import-lesson-${currentStudent.id}-${lessonDate}-${lessonTime}`,date:lessonDate,time:lessonTime,duration:2,studentId:currentStudent.id,studentName:currentStudent.fullName,status:'Проведено',note:String(find(row,'lessonNote')||'Импорт из Excel'),instructorId:currentStudent.instructorId,lessonDeducted:true,kind:'course'});}
+          }
+        }catch(error:any){invalid++;rowErrors.push({row:rowIndex+2,reason:error?.message||'Ошибка обработки строки'});}
       }
-      if(!incoming.length){Alert.alert('Импорт не выполнен',`Новых учеников не найдено. Дубликатов: ${skipped}. Строк без ФИО: ${invalid}.`);return;}
-      Alert.alert('Проверка импорта',`Будет добавлено учеников: ${incoming.length}\nДубликатов пропущено: ${skipped}\nСтрок без ФИО: ${invalid}\nПлатежей с датой: ${importedPayments.length}\nПримеры: ${incoming.slice(0,5).map(x=>x.fullName).join(', ')}${incoming.length>5?'…':''}\n\nПродолжить импорт?`,[{text:'Отмена',style:'cancel'},{text:'Импортировать',onPress:()=>{updateItems([...incoming,...items]);if(importedPayments.length)onPaymentsChange?.([...payments,...importedPayments]);Alert.alert('Готово',`Добавлено учеников: ${incoming.length}. Дубликаты не сохранены.`);}}]);
+      if(!incoming.length&&!importedPayments.length&&!importedAppointments.length){Alert.alert('Импорт не выполнен',`Новых учеников и записей не найдено. Дубликатов: ${skipped}. Проблемных строк: ${invalid}.`);return;}
+      setImportPreview({students:incoming,payments:importedPayments,appointments:importedAppointments,summaryLessons,duplicates:skipped,invalid,errors:rowErrors});
+      setAssignInstructor(false);setAssignMethodist(false);setLeaveUnassigned(true);setImportInstructorId('');setImportMethodistId('');setInstructorSearch('');setMethodistSearch('');
     }catch(e:any){Alert.alert('Ошибка импорта',e?.message||'Не удалось прочитать Excel-файл. Поддерживаются .xlsx и .xls.');}
+  };
+
+  const confirmImport=()=>{
+    if(!importPreview)return;
+    if(assignInstructor&&!importInstructorId){Alert.alert('Выберите инструктора','Укажите активного инструктора для назначения импортируемым ученикам.');return;}
+    if(assignMethodist&&!importMethodistId){Alert.alert('Выберите методиста','Укажите активного методиста для назначения импортируемым ученикам.');return;}
+    if(!assignInstructor&&!assignMethodist&&!leaveUnassigned){Alert.alert('Выберите назначение','Назначьте сотрудника или включите «Оставить без назначения».');return;}
+    const nextStudents=importPreview.students.map(st=>({...st,instructorId:assignInstructor?importInstructorId:undefined,methodistId:assignMethodist?importMethodistId:undefined}));
+    const instructor=instructors.find(x=>x.id===importInstructorId);
+    const nextPayments=importPreview.payments.map(p=>({...p,instructorId:assignInstructor?importInstructorId:p.instructorId,instructorName:assignInstructor?instructor?.fullName:p.instructorName}));
+    const nextAppointments=importPreview.appointments.map(a=>({...a,instructorId:assignInstructor?importInstructorId:a.instructorId}));
+    if(nextStudents.length)updateItems([...nextStudents,...items]);
+    if(nextPayments.length)onPaymentsChange?.([...payments,...nextPayments]);
+    if(nextAppointments.length)onAppointmentsChange?.([...appointments,...nextAppointments]);
+    const count=nextStudents.length,payCount=nextPayments.length,lessonCount=nextAppointments.length;setImportPreview(null);Alert.alert('Импорт завершён',`Новых учеников: ${count}. Платежей: ${payCount}. Исторических занятий с датой: ${lessonCount}. По сводке карточек проведено: ${importPreview.summaryLessons}. Дубликатов пропущено: ${importPreview.duplicates}.` );
   };
 
   const filtered = useMemo(() => {
@@ -225,11 +289,10 @@ export default function StudentsScreen({ students, onStudentsChange, instructors
   };
 
   const addHours = (student: Student) => {
-    updateItems(items.map((item) =>
-      item.id === student.id ? { ...item, drivenHours: item.drivenHours + 2 } : item
-    ));
+    updateItems(items.map(item=>{if(item.id!==student.id)return item;const drivenHours=(Number(item.drivenHours)||0)+2;const completed=Math.floor(drivenHours/2)>=item.packageLessons;return {...item,drivenHours,archived:item.archiveWhenComplete&&completed?true:item.archived,archiveWhenComplete:item.archiveWhenComplete&&completed?false:item.archiveWhenComplete};}));
     Alert.alert('Занятие добавлено', 'Добавлено 2 часа вождения. Остаток занятий пересчитан автоматически.');
   };
+  const toggleArchiveWhenComplete=(student:Student)=>{const next=!student.archiveWhenComplete;const alreadyComplete=Math.floor(student.drivenHours/2)>=student.packageLessons;updateItems(items.map(item=>item.id===student.id?{...item,archiveWhenComplete:next&&!alreadyComplete?true:false,archived:next&&alreadyComplete?true:item.archived}:item));};
 
   return (
     <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':'height'} keyboardVerticalOffset={Platform.OS==='ios'?72:18}>
@@ -245,7 +308,7 @@ export default function StudentsScreen({ students, onStudentsChange, instructors
         <TouchableOpacity style={themedStyles.primaryButton} onPress={startAdd}>
           <Text style={themedStyles.primaryButtonText}>+ Добавить ученика</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={themedStyles.secondaryButton} onPress={importExcel}><Text style={themedStyles.secondaryButtonText}>Загрузить данные</Text></TouchableOpacity>
+        <TouchableOpacity style={themedStyles.secondaryButton} onPress={importExcel}><Text style={themedStyles.secondaryButtonText}>Импорт Excel</Text></TouchableOpacity>
         <TouchableOpacity style={themedStyles.secondaryButton} onPress={() => setShowArchived(!showArchived)}>
           <Text style={themedStyles.secondaryButtonText}>{showArchived ? 'Активные' : 'Архив'}</Text>
         </TouchableOpacity>
@@ -267,6 +330,7 @@ export default function StudentsScreen({ students, onStudentsChange, instructors
               <Text style={[themedStyles.muted,dark&&{color:'#a1a1aa'}]}>Проведено часов: {student.drivenHours} · Долг: {debt.toLocaleString('ru-RU')} ₽</Text>
               <Text style={[themedStyles.muted,dark&&{color:'#a1a1aa'}]}>Инструктор: {instructors.find((x) => x.id === student.instructorId)?.fullName || 'Не назначен'}</Text>
               {!!student.comment && <Text style={[themedStyles.commentText,dark&&{color:'#cbd5e1'}]}>{student.comment}</Text>}
+              {!student.archived&&<TouchableOpacity onPress={()=>toggleArchiveWhenComplete(student)} style={{paddingVertical:7,flexDirection:'row',alignItems:'center',gap:7}}><Text style={{fontSize:16,color:student.archiveWhenComplete?'#16a34a':'#94a3b8'}}>{student.archiveWhenComplete?'☑':'☐'}</Text><Text style={[themedStyles.muted,dark&&{color:'#a1a1aa'}]}>В архив после последнего занятия</Text></TouchableOpacity>}
               <View style={themedStyles.toolbar}>
                 <TouchableOpacity accessibilityRole="button" accessibilityLabel="Редактировать ученика" style={[themedStyles.secondaryButton,{minWidth:42,alignItems:'center'}]} onPress={() => startEdit(student)}>
                   <Text style={[themedStyles.secondaryButtonText,{fontSize:19}]}>✎</Text>
@@ -315,11 +379,13 @@ export default function StudentsScreen({ students, onStudentsChange, instructors
               <TouchableOpacity style={[themedStyles.assignmentChip, !form.instructorId && themedStyles.assignmentChipActive]} onPress={() => setField('instructorId', '')}><Text style={themedStyles.assignmentText}>Не назначен</Text></TouchableOpacity>
               {instructors.map((instructor) => <TouchableOpacity key={instructor.id} style={[themedStyles.assignmentChip, form.instructorId === instructor.id && themedStyles.assignmentChipActive]} onPress={() => setField('instructorId', instructor.id)}><Text style={themedStyles.assignmentText}>{instructor.fullName}</Text></TouchableOpacity>)}
             </View>
+            <Text style={[themedStyles.assignmentLabel,dark&&{color:'#cbd5e1'}]}>Методист</Text>
+            <View style={themedStyles.assignmentRow}><TouchableOpacity style={[themedStyles.assignmentChip,!form.methodistId&&themedStyles.assignmentChipActive]} onPress={()=>setField('methodistId','')}><Text style={themedStyles.assignmentText}>Не назначен</Text></TouchableOpacity>{methodists.map(person=><TouchableOpacity key={person.id} style={[themedStyles.assignmentChip,form.methodistId===person.id&&themedStyles.assignmentChipActive]} onPress={()=>setField('methodistId',person.id)}><Text style={themedStyles.assignmentText}>{person.fullName}</Text></TouchableOpacity>)}</View>
             <Text style={[themedStyles.fieldLabel,dark&&{color:'#cbd5e1'}]}>Комментарий</Text>
             <TextInput style={[themedStyles.input, themedStyles.comment,dark&&{backgroundColor:'#24262c',borderColor:'#3b4049',color:'#f8fafc'}]} placeholder="Дополнительная информация" value={form.comment} onChangeText={(v) => setField('comment', v)} multiline />
             <View style={themedStyles.toolbar}>
               <TouchableOpacity style={themedStyles.primaryButton} onPress={saveStudent}>
-                <Text style={themedStyles.primaryButtonText}>Сохранить</Text>
+                <Text style={themedStyles.primaryButtonText}>💾 Сохранить</Text>
               </TouchableOpacity>
               <TouchableOpacity style={themedStyles.secondaryButton} onPress={() => { setEditingId(null); setForm(emptyForm); setShowForm(false); }}>
                 <Text style={themedStyles.secondaryButtonText}>Отмена</Text>
@@ -330,9 +396,20 @@ export default function StudentsScreen({ students, onStudentsChange, instructors
           </KeyboardAvoidingView>
         </View>
       </Modal>
+      <Modal visible={!!importPreview} transparent animationType="slide" onRequestClose={()=>setImportPreview(null)}><View style={themedStyles.modalOverlay}><KeyboardAvoidingView behavior={Platform.OS==='ios'?'padding':'height'} style={themedStyles.modalKeyboard}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={themedStyles.modalScroll}><View style={[themedStyles.formCard,dark&&{backgroundColor:'#1b1d22',borderColor:'#facc15'}]}><Text style={[themedStyles.formTitle,dark&&{color:'#f8fafc'}]}>Предварительная настройка импорта</Text><Text style={themedStyles.muted}>Новых учеников: {importPreview?.students.length||0} · Дубликатов: {importPreview?.duplicates||0} · Строк без корректного ФИО: {importPreview?.invalid||0} · Ошибок значений: {importPreview?.errors.length||0}</Text><Text style={themedStyles.muted}>Платежей с корректной датой: {importPreview?.payments.length||0} · Исторических занятий с датой: {importPreview?.appointments.length||0}{(importPreview?.summaryLessons||0)>0?` · По сводке: ${importPreview?.summaryLessons} · без отдельной даты: ${Math.max(0,(importPreview?.summaryLessons||0)-(importPreview?.appointments.length||0))}`:''}</Text>
+        <Text style={[themedStyles.fieldLabel,dark&&{color:'#cbd5e1'}]}>Назначение сотрудников</Text>
+        <TouchableOpacity style={themedStyles.assignmentChip} onPress={()=>{setAssignInstructor(!assignInstructor);if(!assignInstructor)setLeaveUnassigned(false);}}><Text style={themedStyles.assignmentText}>{assignInstructor?'☑':'☐'} Назначить инструктору</Text></TouchableOpacity>
+        {assignInstructor&&<><TextInput value={instructorSearch} onChangeText={setInstructorSearch} placeholder="Поиск инструктора" style={[themedStyles.input,dark&&{backgroundColor:'#24262c',color:'#fff'}]}/><View style={themedStyles.assignmentRow}>{instructors.filter(x=>x.fullName.toLowerCase().includes(instructorSearch.toLowerCase())).map(x=><TouchableOpacity key={x.id} onPress={()=>setImportInstructorId(x.id)} style={[themedStyles.assignmentChip,importInstructorId===x.id&&themedStyles.assignmentChipActive]}><Text style={themedStyles.assignmentText}>{x.fullName}</Text></TouchableOpacity>)}</View></>}
+        <TouchableOpacity style={themedStyles.assignmentChip} onPress={()=>{setAssignMethodist(!assignMethodist);if(!assignMethodist)setLeaveUnassigned(false);}}><Text style={themedStyles.assignmentText}>{assignMethodist?'☑':'☐'} Назначить методисту</Text></TouchableOpacity>
+        {assignMethodist&&<><TextInput value={methodistSearch} onChangeText={setMethodistSearch} placeholder="Поиск методиста" style={[themedStyles.input,dark&&{backgroundColor:'#24262c',color:'#fff'}]}/><View style={themedStyles.assignmentRow}>{methodists.filter(x=>x.fullName.toLowerCase().includes(methodistSearch.toLowerCase())).map(x=><TouchableOpacity key={x.id} onPress={()=>setImportMethodistId(x.id)} style={[themedStyles.assignmentChip,importMethodistId===x.id&&themedStyles.assignmentChipActive]}><Text style={themedStyles.assignmentText}>{x.fullName}</Text></TouchableOpacity>)}</View></>}
+        <TouchableOpacity style={themedStyles.assignmentChip} onPress={()=>{setLeaveUnassigned(!leaveUnassigned);if(!leaveUnassigned){setAssignInstructor(false);setAssignMethodist(false);setImportInstructorId('');setImportMethodistId('');}}}><Text style={themedStyles.assignmentText}>{leaveUnassigned?'☑':'☐'} Оставить без назначения</Text></TouchableOpacity>
+        {!!importPreview?.errors.length&&<><Text style={[themedStyles.fieldLabel,dark&&{color:'#cbd5e1'}]}>Проблемные строки (импорт остальных продолжается)</Text>{importPreview.errors.map((e,i)=><Text key={`${e.row}-${i}`} style={{color:'#f59e0b',fontSize:12}}>Строка {e.row}: {e.reason}</Text>)}</>}
+        <Text style={themedStyles.muted}>Будут добавлены: {importPreview?.students.slice(0,5).map(x=>x.fullName).join(', ')}{(importPreview?.students.length||0)>5?'…':''}</Text>
+        <View style={themedStyles.toolbar}><TouchableOpacity style={themedStyles.primaryButton} onPress={confirmImport}><Text style={themedStyles.primaryButtonText}>Импортировать</Text></TouchableOpacity><TouchableOpacity style={themedStyles.secondaryButton} onPress={()=>setImportPreview(null)}><Text style={themedStyles.secondaryButtonText}>Отмена</Text></TouchableOpacity></View>
+      </View></ScrollView></KeyboardAvoidingView></View></Modal>
       <Modal visible={!!detailStudent} transparent animationType="slide" onRequestClose={()=>setDetailStudent(null)}><View style={themedStyles.modalOverlay}><ScrollView contentContainerStyle={themedStyles.detailScroll}><View style={[themedStyles.formCard,dark&&{backgroundColor:'#1b1d22',borderColor:'#3b4049'}]}>{!!detailStudent&&<>
         <View style={themedStyles.detailHead}>{detailStudent.photoUri?<Image source={{uri:detailStudent.photoUri}} style={themedStyles.detailPhoto}/>:<View style={themedStyles.detailPhotoEmpty}><Text style={{fontSize:30}}>👤</Text></View>}<View style={{flex:1}}><Text style={[themedStyles.formTitle,dark&&{color:'#f8fafc'}]}>{detailStudent.fullName}</Text><Text style={themedStyles.phone}>{phoneForDisplay(detailStudent.phone)}</Text><Text style={themedStyles.muted}>Категория: {detailStudent.category||'—'} · Группа: {detailStudent.group||'—'}</Text><Text style={themedStyles.muted}>Инструктор: {instructors.find(x=>x.id===detailStudent.instructorId)?.fullName||'Не назначен'}</Text><Text style={themedStyles.muted}>Методист: {methodists.find(x=>x.id===detailStudent.methodistId)?.fullName||'Не назначен'}</Text><Text style={themedStyles.muted}>Статус: {detailStudent.archived?'В архиве':'Обучается'}</Text><Text style={themedStyles.muted}>Обучение: {detailStudent.startDate?detailStudent.startDate.split('-').reverse().join('.'):'—'} — {detailStudent.endDate?detailStudent.endDate.split('-').reverse().join('.'):'—'}</Text></View></View>
-        {!!detailStudent.group&&<Text style={[themedStyles.muted,dark&&{color:'#a1a1aa'}]}>Группа: {detailStudent.group}</Text>}<Text style={themedStyles.remaining}>Осталось занятий: {Math.max(0,detailStudent.packageLessons-Math.floor(detailStudent.drivenHours/2))} из {detailStudent.packageLessons}</Text><Text style={themedStyles.muted}>Проведено: {Math.floor(detailStudent.drivenHours/2)} занятий · {detailStudent.drivenHours} часов</Text><Text style={themedStyles.muted}>Стоимость: {detailStudent.price.toLocaleString('ru-RU')} ₽ · Оплачено: {detailStudent.paid.toLocaleString('ru-RU')} ₽ · Долг: {Math.max(0,detailStudent.price-detailStudent.paid).toLocaleString('ru-RU')} ₽</Text><Text style={themedStyles.sectionTitle}>История занятий</Text>{appointments.filter(a=>a.studentId===detailStudent.id).sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time)).map(a=><View key={a.id} style={themedStyles.historyRow}><Text style={themedStyles.historyMain}>{a.date.split('-').reverse().join('.')} · {a.time} · {a.duration} ч</Text><Text style={themedStyles.muted}>{a.status} · {instructors.find(i=>i.id===a.instructorId)?.fullName||'Инструктор не указан'}</Text></View>)}{appointments.filter(a=>a.studentId===detailStudent.id).length===0&&<Text style={themedStyles.muted}>Записей пока нет.</Text>}<Text style={themedStyles.sectionTitle}>Платежи</Text>{payments.filter(p=>p.studentId===detailStudent.id||p.studentName===detailStudent.fullName).sort((a,b)=>b.date.localeCompare(a.date)).map(p=><View key={p.id} style={themedStyles.historyRow}><Text style={themedStyles.historyMain}>{p.date.split('-').reverse().join('.')} · {p.amount.toLocaleString('ru-RU')} ₽</Text>{!!p.method&&<Text style={themedStyles.muted}>Способ оплаты: {p.method}</Text>}{!!p.note&&<Text style={themedStyles.muted}>{p.note}</Text>}</View>)}{payments.filter(p=>p.studentId===detailStudent.id||p.studentName===detailStudent.fullName).length===0&&<Text style={themedStyles.muted}>Платежей пока нет.</Text>}<View style={themedStyles.toolbar}><TouchableOpacity accessibilityRole="button" accessibilityLabel="Редактировать карточку ученика" style={themedStyles.primaryButton} onPress={()=>{const st=detailStudent;setDetailStudent(null);startEdit(st);}}><Text style={themedStyles.primaryButtonText}>✎</Text></TouchableOpacity><TouchableOpacity style={themedStyles.secondaryButton} onPress={()=>setDetailStudent(null)}><Text style={themedStyles.secondaryButtonText}>Закрыть</Text></TouchableOpacity></View>
+        {!!detailStudent.group&&<Text style={[themedStyles.muted,dark&&{color:'#a1a1aa'}]}>Группа: {detailStudent.group}</Text>}<Text style={themedStyles.remaining}>Осталось занятий: {Math.max(0,detailStudent.packageLessons-Math.floor(detailStudent.drivenHours/2))} из {detailStudent.packageLessons}</Text><Text style={themedStyles.muted}>Проведено: {Math.floor(detailStudent.drivenHours/2)} занятий · {detailStudent.drivenHours} часов</Text><Text style={themedStyles.muted}>Стоимость: {detailStudent.price.toLocaleString('ru-RU')} ₽ · Оплачено: {detailStudent.paid.toLocaleString('ru-RU')} ₽ · Долг: {Math.max(0,detailStudent.price-detailStudent.paid).toLocaleString('ru-RU')} ₽</Text><Text style={themedStyles.sectionTitle}>История занятий</Text>{appointments.filter(a=>a.studentId===detailStudent.id).sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time)).map(a=><View key={a.id} style={themedStyles.historyRow}><Text style={themedStyles.historyMain}>{a.date.split('-').reverse().join('.')} · {a.time} · {a.duration} ч</Text><Text style={themedStyles.muted}>{a.status} · {a.kind==='additional'?'Доп. занятие · ':''}{instructors.find(i=>i.id===a.instructorId)?.fullName||'Инструктор не указан'}</Text></View>)}{appointments.filter(a=>a.studentId===detailStudent.id).length===0&&<Text style={themedStyles.muted}>Записей пока нет.</Text>}<Text style={themedStyles.sectionTitle}>Платежи</Text>{payments.filter(p=>p.studentId===detailStudent.id||p.studentName===detailStudent.fullName).sort((a,b)=>b.date.localeCompare(a.date)).map(p=><View key={p.id} style={themedStyles.historyRow}><Text style={themedStyles.historyMain}>{p.date.split('-').reverse().join('.')} · {p.amount.toLocaleString('ru-RU')} ₽{p.kind==='additional'?' · Доп. занятие':''}</Text>{!!p.instructorName&&<Text style={themedStyles.muted}>Инструктор: {p.instructorName}</Text>}{!!p.method&&<Text style={themedStyles.muted}>Способ оплаты: {p.method}</Text>}{!!p.note&&<Text style={themedStyles.muted}>{p.note}</Text>}</View>)}{payments.filter(p=>p.studentId===detailStudent.id||p.studentName===detailStudent.fullName).length===0&&<Text style={themedStyles.muted}>Платежей пока нет.</Text>}<View style={themedStyles.toolbar}><TouchableOpacity accessibilityRole="button" accessibilityLabel="Редактировать карточку ученика" style={themedStyles.primaryButton} onPress={()=>{const st=detailStudent;setDetailStudent(null);startEdit(st);}}><Text style={themedStyles.primaryButtonText}>✎</Text></TouchableOpacity><TouchableOpacity style={themedStyles.secondaryButton} onPress={()=>setDetailStudent(null)}><Text style={themedStyles.secondaryButtonText}>Закрыть</Text></TouchableOpacity></View>
       </>}</View></ScrollView></View></Modal>
     </View>
     </KeyboardAvoidingView>

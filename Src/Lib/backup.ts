@@ -5,7 +5,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import { AppData } from '../types';
 
 const photoFields:[string,string][]=[['students','photoUri'],['instructors','photoUri'],['methodists','photoUri'],['vehicles','photoUri'],['messages','imageUri']];
-export async function createBackup(data:AppData){
+export async function createBackup(data:AppData,share=true,prefix='moya-avtoshkola-backup-'){
   const zip=new JSZip();
   const copy=JSON.parse(JSON.stringify(data)) as AppData;
   const photos:Record<string,string>={};
@@ -29,11 +29,23 @@ export async function createBackup(data:AppData){
   zip.file('README.txt','Резервная копия приложения «Моя автошкола». Содержит данные и доступные локальные фотографии.');
   const b64=await zip.generateAsync({type:'base64',compression:'DEFLATE'});
   const stamp=new Date().toISOString().replace(/[:.]/g,'-');
-  const uri=(FileSystem.cacheDirectory||FileSystem.documentDirectory||'')+`moya-avtoshkola-backup-${stamp}.zip`;
+  const uri=(FileSystem.documentDirectory||FileSystem.cacheDirectory||'')+`${prefix}${stamp}.zip`;
   await FileSystem.writeAsStringAsync(uri,b64,{encoding:FileSystem.EncodingType.Base64});
-  if(await Sharing.isAvailableAsync()) await Sharing.shareAsync(uri,{mimeType:'application/zip',dialogTitle:'Сохранить резервную копию'});
+  if(share&&await Sharing.isAvailableAsync()) await Sharing.shareAsync(uri,{mimeType:'application/zip',dialogTitle:'Сохранить резервную копию'});
   return uri;
 }
+export async function createAutomaticBackup(data:AppData){
+  const uri=await createBackup(data,false,'moya-avtoshkola-auto-backup-');
+  const directory=FileSystem.documentDirectory||FileSystem.cacheDirectory;
+  if(!directory)return uri;
+  try{
+    const files=await FileSystem.readDirectoryAsync(directory);
+    const backups=files.filter(name=>name.startsWith('moya-avtoshkola-auto-backup-')&&name.endsWith('.zip')).sort().reverse();
+    for(const name of backups.slice(7))await FileSystem.deleteAsync(directory+name,{idempotent:true});
+  }catch(error){console.warn('Не удалось очистить старые автоматические копии',error);}
+  return uri;
+}
+
 export async function pickAndReadBackup():Promise<AppData|null>{
   const picked=await DocumentPicker.getDocumentAsync({type:['application/zip','application/x-zip-compressed'],copyToCacheDirectory:true});
   if(picked.canceled||!picked.assets?.[0]?.uri)return null;

@@ -1,7 +1,7 @@
 Моя автошкола — сборка №28
 
-Версия: 1.0.28
-Android versionCode: 28
+Версия: 1.0.34
+Android versionCode: 34
 
 Архив содержит полный исходный проект. Сохрани структуру папок при загрузке в GitHub. После загрузки в ветку main запусти GitHub Actions workflow «Build Android APK (release)».
 

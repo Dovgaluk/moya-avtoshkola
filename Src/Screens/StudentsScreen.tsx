@@ -32,6 +32,8 @@ type Props = {
   methodists?: Methodist[];
   theme?: 'dark'|'light';
   scopeFilter?: string;
+  initialOpenStudentId?: string;
+  onStudentOpened?: () => void;
 };
 
 const normalizePhone = (value: string) => {
@@ -81,12 +83,13 @@ const emptyForm = {
   endDate: '',
 };
 
-export default function StudentsScreen({ students, onStudentsChange, instructors = [], appointments = [], payments = [], methodists = [], onPaymentsChange, onAppointmentsChange, theme='dark', scopeFilter='all' }: Props) {
+export default function StudentsScreen({ students, onStudentsChange, instructors = [], appointments = [], payments = [], methodists = [], onPaymentsChange, onAppointmentsChange, theme='dark', scopeFilter='all', initialOpenStudentId, onStudentOpened }: Props) {
   const themedStyles = useThemedStyles(styles);
   const dark=theme==='dark';
   const [items, setItems] = useState<Student[]>(students);
   const [query, setQuery] = useState('');
   const [showArchived, setShowArchived] = useState(false);
+  const [showTrash, setShowTrash] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(emptyForm);
@@ -112,6 +115,7 @@ export default function StudentsScreen({ students, onStudentsChange, instructors
   useEffect(() => {
     setItems(students);
   }, [students]);
+  useEffect(() => { if(initialOpenStudentId){ const found=students.find(x=>x.id===initialOpenStudentId&&!x.deletedAt); if(found){setDetailStudent(found);onStudentOpened?.();} } }, [initialOpenStudentId,students]);
 
   const updateItems = (next: Student[]) => {
     setItems(next);
@@ -203,13 +207,13 @@ export default function StudentsScreen({ students, onStudentsChange, instructors
     const q = query.trim().toLowerCase();
     const qDigits = q.replace(/\D/g, '');
     return items.filter((student) => {
-      const archiveMatch = showArchived ? student.archived : !student.archived;
+      const archiveMatch = showTrash ? !!student.deletedAt : !student.deletedAt && (showArchived ? student.archived : !student.archived);
       const scopedMatch = scopeFilter==='all' || (scopeFilter.startsWith('i:') ? student.instructorId===scopeFilter.slice(2) : scopeFilter.startsWith('m:') ? student.methodistId===scopeFilter.slice(2) : true);
       const searchMatch =
         !q || student.fullName.toLowerCase().includes(q) || (!!qDigits && student.phone.replace(/\D/g, '').includes(qDigits)) || `${student.fullName} ${student.phone}`.toLowerCase().includes(q);
       return archiveMatch && searchMatch && scopedMatch;
     });
-  }, [items, query, showArchived, scopeFilter]);
+  }, [items, query, showArchived, showTrash, scopeFilter]);
 
   const setField = (key: keyof typeof emptyForm, value: string) => {
     setForm((current) => ({ ...current, [key]: value }));
@@ -285,6 +289,9 @@ export default function StudentsScreen({ students, onStudentsChange, instructors
     setShowForm(false);
   };
 
+  const moveToTrash = (student: Student) => { Alert.alert('Переместить в корзину?', `Карточка ученика «${student.fullName}» будет скрыта. История занятий и оплат сохранится.`, [{text:'Отмена',style:'cancel'},{text:'В корзину',style:'destructive',onPress:()=>{updateItems(items.map(x=>x.id===student.id?{...x,deletedAt:new Date().toISOString()}:x));setDetailStudent(null);}}]); };
+  const restoreFromTrash = (student:Student) => { updateItems(items.map(x=>x.id===student.id?{...x,deletedAt:undefined}:x)); };
+
   const toggleArchive = (student: Student) => {
     const action = student.archived ? 'вернуть из архива' : 'переместить в архив';
     Alert.alert('Подтверждение', `Вы хотите ${action} ученика ${student.fullName}?`, [
@@ -320,8 +327,11 @@ export default function StudentsScreen({ students, onStudentsChange, instructors
         </TouchableOpacity>
         <TouchableOpacity style={themedStyles.secondaryButton} onPress={()=>{setExtraLast('');setExtraFirst('');setExtraMiddle('');setExtraPhone('');setExtraAmount('');setExtraInstructor('');setExtraOpen(true);}}><Text style={themedStyles.secondaryButtonText}>＋ Дополнительное занятие</Text></TouchableOpacity>
         <TouchableOpacity style={themedStyles.secondaryButton} onPress={importExcel}><Text style={themedStyles.secondaryButtonText}>Импорт Excel</Text></TouchableOpacity>
-        <TouchableOpacity style={themedStyles.secondaryButton} onPress={() => setShowArchived(!showArchived)}>
+        <TouchableOpacity style={themedStyles.secondaryButton} onPress={() => {setShowArchived(!showArchived);setShowTrash(false);}}>
           <Text style={themedStyles.secondaryButtonText}>{showArchived ? 'Активные' : 'Архив'}</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={themedStyles.secondaryButton} onPress={() => {setShowTrash(!showTrash);setShowArchived(false);}}>
+          <Text style={themedStyles.secondaryButtonText}>{showTrash ? 'Закрыть корзину' : '🗑 Корзина'}</Text>
         </TouchableOpacity>
       </View>
 
@@ -330,6 +340,8 @@ export default function StudentsScreen({ students, onStudentsChange, instructors
 
         {filtered.map((student) => {
           const usedLessons = Math.floor(student.drivenHours / 2);
+          const missedLessons = appointments.filter(a=>a.studentId===student.id&&a.status==='Прогул'&&a.kind!=='additional').length;
+          const actuallyCompleted = Math.max(0,usedLessons-missedLessons);
           const remaining = Math.max(0, student.packageLessons - usedLessons);
           const debt = Math.max(0, student.price - student.paid);
           return (
@@ -338,22 +350,22 @@ export default function StudentsScreen({ students, onStudentsChange, instructors
               <TouchableOpacity disabled={!student.phone} onPress={() => Linking.openURL(`tel:${phoneForDial(student.phone)}`)}><Text style={themedStyles.phone}>{phoneForDisplay(student.phone)}</Text></TouchableOpacity>
               <Text style={[themedStyles.muted,dark&&{color:'#a1a1aa'}]}>Категория: {student.category || '—'}</Text>
               {!!student.group&&<Text style={[themedStyles.muted,dark&&{color:'#a1a1aa'}]}>Группа: {student.group}</Text>}<Text style={themedStyles.remaining}>Осталось занятий: {remaining} из {student.packageLessons}</Text>
-              <Text style={[themedStyles.muted,dark&&{color:'#a1a1aa'}]}>Проведено занятий: {Math.floor(student.drivenHours/2)} · Долг: {debt.toLocaleString('ru-RU')} ₽</Text>
+              <Text style={[themedStyles.muted,dark&&{color:'#a1a1aa'}]}>Проведено занятий: {actuallyCompleted}{missedLessons>0?` · Прогулов: ${missedLessons}`:''} · Долг: <Text style={{color:debt>0?'#ef4444':'#22c55e',fontWeight:'900'}}>{debt.toLocaleString('ru-RU')} ₽</Text></Text>
               <Text style={[themedStyles.muted,dark&&{color:'#a1a1aa'}]}>Инструктор: {instructors.find((x) => x.id === student.instructorId)?.fullName || 'Не назначен'}</Text>
               {!!student.comment && <Text style={[themedStyles.commentText,dark&&{color:'#cbd5e1'}]}>{student.comment}</Text>}
               {!student.archived&&<TouchableOpacity onPress={()=>toggleArchiveWhenComplete(student)} style={{paddingVertical:7,flexDirection:'row',alignItems:'center',gap:7}}><Text style={{fontSize:16,color:student.archiveWhenComplete?'#16a34a':'#94a3b8'}}>{student.archiveWhenComplete?'☑':'☐'}</Text><Text style={[themedStyles.muted,dark&&{color:'#a1a1aa'}]}>В архив после последнего занятия</Text></TouchableOpacity>}
               <View style={themedStyles.toolbar}>
-                <TouchableOpacity accessibilityRole="button" accessibilityLabel="Редактировать ученика" style={[themedStyles.secondaryButton,{minWidth:42,alignItems:'center'}]} onPress={() => startEdit(student)}>
+                {showTrash?<TouchableOpacity style={themedStyles.secondaryButton} onPress={()=>restoreFromTrash(student)}><Text style={themedStyles.secondaryButtonText}>↶ Восстановить</Text></TouchableOpacity>:null}
+                {!showTrash&&<TouchableOpacity accessibilityRole="button" accessibilityLabel="Редактировать ученика" style={[themedStyles.secondaryButton,{minWidth:42,alignItems:'center'}]} onPress={() => startEdit(student)}>
                   <Text style={[themedStyles.secondaryButtonText,{fontSize:19}]}>✎</Text>
-                </TouchableOpacity>
-                {!showArchived && (
+                </TouchableOpacity>}
+                {!showArchived && !showTrash && (
                   <TouchableOpacity style={themedStyles.secondaryButton} onPress={() => addHours(student)}>
                     <Text style={themedStyles.secondaryButtonText}>Добавить занятие</Text>
                   </TouchableOpacity>
                 )}
-                <TouchableOpacity style={themedStyles.secondaryButton} onPress={() => toggleArchive(student)}>
-                  <Text style={themedStyles.secondaryButtonText}>{student.archived ? 'Вернуть' : 'В архив'}</Text>
-                </TouchableOpacity>
+                {!showTrash&&<TouchableOpacity style={themedStyles.secondaryButton} onPress={() => toggleArchive(student)}><Text style={themedStyles.secondaryButtonText}>{student.archived ? 'Вернуть' : 'В архив'}</Text></TouchableOpacity>}
+                {!showTrash&&<TouchableOpacity style={themedStyles.secondaryButton} onPress={()=>moveToTrash(student)}><Text style={[themedStyles.secondaryButtonText,{color:'#ef4444'}]}>🗑</Text></TouchableOpacity>}
               </View>
             </View>
           );
@@ -421,7 +433,7 @@ export default function StudentsScreen({ students, onStudentsChange, instructors
       </View></ScrollView></KeyboardAvoidingView></View></Modal>
       <Modal visible={!!detailStudent} transparent animationType="slide" onRequestClose={()=>setDetailStudent(null)}><View style={themedStyles.modalOverlay}><ScrollView contentContainerStyle={themedStyles.detailScroll}><View style={[themedStyles.formCard,dark&&{backgroundColor:'#1b1d22',borderColor:'#3b4049'}]}>{!!detailStudent&&<>
         <View style={themedStyles.detailHead}>{detailStudent.photoUri?<Image source={{uri:detailStudent.photoUri}} style={themedStyles.detailPhoto}/>:<View style={themedStyles.detailPhotoEmpty}><Text style={{fontSize:30}}>👤</Text></View>}<View style={{flex:1}}><Text style={[themedStyles.formTitle,dark&&{color:'#f8fafc'}]}>{detailStudent.fullName}</Text><Text style={themedStyles.phone}>{phoneForDisplay(detailStudent.phone)}</Text><Text style={themedStyles.muted}>Категория: {detailStudent.category||'—'} · Группа: {detailStudent.group||'—'}</Text><Text style={themedStyles.muted}>Инструктор: {instructors.find(x=>x.id===detailStudent.instructorId)?.fullName||'Не назначен'}</Text><Text style={themedStyles.muted}>Методист: {methodists.find(x=>x.id===detailStudent.methodistId)?.fullName||'Не назначен'}</Text><Text style={themedStyles.muted}>Статус: {detailStudent.archived?'В архиве':'Обучается'}</Text><Text style={themedStyles.muted}>Обучение: {detailStudent.startDate?detailStudent.startDate.split('-').reverse().join('.'):'—'} — {detailStudent.endDate?detailStudent.endDate.split('-').reverse().join('.'):'—'}</Text></View></View>
-        {!!detailStudent.group&&<Text style={[themedStyles.muted,dark&&{color:'#a1a1aa'}]}>Группа: {detailStudent.group}</Text>}<Text style={themedStyles.remaining}>Осталось занятий: {Math.max(0,detailStudent.packageLessons-Math.floor(detailStudent.drivenHours/2))} из {detailStudent.packageLessons}</Text><Text style={themedStyles.muted}>Проведено занятий: {Math.floor(detailStudent.drivenHours/2)}</Text><Text style={themedStyles.muted}>Стоимость: {detailStudent.price.toLocaleString('ru-RU')} ₽ · Оплачено: {detailStudent.paid.toLocaleString('ru-RU')} ₽ · Долг: {Math.max(0,detailStudent.price-detailStudent.paid).toLocaleString('ru-RU')} ₽</Text><Text style={themedStyles.sectionTitle}>История занятий</Text>{appointments.filter(a=>a.studentId===detailStudent.id).sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time)).map(a=><View key={a.id} style={themedStyles.historyRow}><Text style={themedStyles.historyMain}>{a.date.split('-').reverse().join('.')} · {a.time}</Text><Text style={themedStyles.muted}>{a.status} · {a.kind==='additional'?'Доп. занятие · ':''}{instructors.find(i=>i.id===a.instructorId)?.fullName||'Инструктор не указан'}</Text></View>)}{appointments.filter(a=>a.studentId===detailStudent.id).length===0&&<Text style={themedStyles.muted}>Записей пока нет.</Text>}<Text style={themedStyles.sectionTitle}>Платежи</Text>{payments.filter(p=>p.studentId===detailStudent.id||p.studentName===detailStudent.fullName).sort((a,b)=>b.date.localeCompare(a.date)).map(p=><View key={p.id} style={themedStyles.historyRow}><Text style={themedStyles.historyMain}>{p.date.split('-').reverse().join('.')} · {p.amount.toLocaleString('ru-RU')} ₽{p.kind==='additional'?' · Доп. занятие':''}</Text>{!!p.instructorName&&<Text style={themedStyles.muted}>Инструктор: {p.instructorName}</Text>}{!!p.method&&<Text style={themedStyles.muted}>Способ оплаты: {p.method}</Text>}{!!p.note&&<Text style={themedStyles.muted}>{p.note}</Text>}</View>)}{payments.filter(p=>p.studentId===detailStudent.id||p.studentName===detailStudent.fullName).length===0&&<Text style={themedStyles.muted}>Платежей пока нет.</Text>}<View style={themedStyles.toolbar}><TouchableOpacity accessibilityRole="button" accessibilityLabel="Редактировать карточку ученика" style={themedStyles.primaryButton} onPress={()=>{const st=detailStudent;setDetailStudent(null);startEdit(st);}}><Text style={themedStyles.primaryButtonText}>✎</Text></TouchableOpacity><TouchableOpacity style={themedStyles.secondaryButton} onPress={()=>setDetailStudent(null)}><Text style={themedStyles.secondaryButtonText}>Закрыть</Text></TouchableOpacity></View>
+        {!!detailStudent.group&&<Text style={[themedStyles.muted,dark&&{color:'#a1a1aa'}]}>Группа: {detailStudent.group}</Text>}<Text style={themedStyles.remaining}>Осталось занятий: {Math.max(0,detailStudent.packageLessons-Math.floor(detailStudent.drivenHours/2))} из {detailStudent.packageLessons}</Text><Text style={themedStyles.muted}>Проведено занятий: {Math.max(0,Math.floor(detailStudent.drivenHours/2)-appointments.filter(a=>a.studentId===detailStudent.id&&a.status==='Прогул'&&a.kind!=='additional').length)} · Прогулов: {appointments.filter(a=>a.studentId===detailStudent.id&&a.status==='Прогул'&&a.kind!=='additional').length}</Text><Text style={themedStyles.muted}>Стоимость: {detailStudent.price.toLocaleString('ru-RU')} ₽ · Оплачено: {detailStudent.paid.toLocaleString('ru-RU')} ₽ · Долг: <Text style={{color:Math.max(0,detailStudent.price-detailStudent.paid)>0?'#ef4444':'#22c55e',fontWeight:'900'}}>{Math.max(0,detailStudent.price-detailStudent.paid).toLocaleString('ru-RU')} ₽</Text></Text><Text style={themedStyles.sectionTitle}>История занятий</Text>{appointments.filter(a=>a.studentId===detailStudent.id).sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time)).map(a=><View key={a.id} style={themedStyles.historyRow}><Text style={themedStyles.historyMain}>{a.date.split('-').reverse().join('.')} · {a.time}</Text><Text style={themedStyles.muted}>{a.status} · {a.kind==='additional'?'Доп. занятие · ':''}{instructors.find(i=>i.id===a.instructorId)?.fullName||'Инструктор не указан'}</Text></View>)}{appointments.filter(a=>a.studentId===detailStudent.id).length===0&&<Text style={themedStyles.muted}>Записей пока нет.</Text>}<Text style={themedStyles.sectionTitle}>Платежи</Text>{payments.filter(p=>p.studentId===detailStudent.id||p.studentName===detailStudent.fullName).sort((a,b)=>b.date.localeCompare(a.date)).map(p=><View key={p.id} style={themedStyles.historyRow}><Text style={themedStyles.historyMain}>{p.date.split('-').reverse().join('.')} · {p.amount.toLocaleString('ru-RU')} ₽{p.kind==='additional'?' · Доп. занятие':''}</Text>{!!p.instructorName&&<Text style={themedStyles.muted}>Инструктор: {p.instructorName}</Text>}{!!p.method&&<Text style={themedStyles.muted}>Способ оплаты: {p.method}</Text>}{!!p.note&&<Text style={themedStyles.muted}>{p.note}</Text>}</View>)}{payments.filter(p=>p.studentId===detailStudent.id||p.studentName===detailStudent.fullName).length===0&&<Text style={themedStyles.muted}>Платежей пока нет.</Text>}<View style={themedStyles.toolbar}>{detailStudent.deletedAt?<TouchableOpacity style={themedStyles.secondaryButton} onPress={()=>{restoreFromTrash(detailStudent);setDetailStudent(null);}}><Text style={themedStyles.secondaryButtonText}>↶ Восстановить</Text></TouchableOpacity>:<><TouchableOpacity style={themedStyles.secondaryButton} onPress={()=>moveToTrash(detailStudent)}><Text style={[themedStyles.secondaryButtonText,{color:'#ef4444'}]}>🗑 В корзину</Text></TouchableOpacity><TouchableOpacity accessibilityRole="button" accessibilityLabel="Редактировать карточку ученика" style={themedStyles.primaryButton} onPress={()=>{const st=detailStudent;setDetailStudent(null);startEdit(st);}}><Text style={themedStyles.primaryButtonText}>✎</Text></TouchableOpacity></>}<TouchableOpacity style={themedStyles.secondaryButton} onPress={()=>setDetailStudent(null)}><Text style={themedStyles.secondaryButtonText}>Закрыть</Text></TouchableOpacity></View>
       </>}</View></ScrollView></View></Modal>
     </View>
     </KeyboardAvoidingView>

@@ -1,5 +1,5 @@
 export type Student = {
-  id: string; fullName: string; phone: string; packageLessons: number;
+  id: string; fullName: string; phone: string; packageLessons: number; deletedAt?: string;
   drivenHours: number; archived: boolean; archiveWhenComplete?: boolean; paid: number; price: number; debtOverride?: number;
   category: string; comment: string; instructorId?: string; methodistId?: string; photoUri?: string; group?: string; startDate?: string; endDate?: string;
 };
@@ -14,7 +14,7 @@ export type ActivityLogEntry = { id: string; date: string; area: string; action:
 export type WorkSlot = { id: string; instructorId: string; date: string; time: string };
 export type Appointment = {
   id: string; date: string; time: string; duration: number; studentId: string;
-  studentName: string; status: 'Запланировано' | 'Проведено' | 'Отменено'; note: string;
+  studentName: string; status: 'Запланировано' | 'Проведено' | 'Прогул' | 'Отменено'; note: string;
   instructorId?: string; lessonDeducted?: boolean; completedAt?: string; kind?: 'course'|'additional';
 };
 export type DailyCash = { date: string; openingBalance: number; instructorId?: string; instructorName?: string };

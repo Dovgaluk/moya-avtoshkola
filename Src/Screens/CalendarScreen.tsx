@@ -43,6 +43,8 @@ export default function CalendarScreen({students,appointments,onAppointmentsChan
   const [lessonKind,setLessonKind]=useState<'course'|'additional'>('course');
   const [studentPickerOpen,setStudentPickerOpen]=useState(false);
   const [studentSearch,setStudentSearch]=useState('');
+  const [dayModal,setDayModal]=useState(false);
+  const todayKey=dateKey(new Date());
   const activeStudents=students.filter(x=>!x.archived);
   const days=useMemo(()=>Array.from({length:7},(_,i)=>{const d=new Date(week);d.setDate(d.getDate()+i);return dateKey(d);}),[week]);
   const slots=workSlots.filter(x=>x.instructorId===instructorId&&days.includes(x.date)).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
@@ -132,10 +134,10 @@ export default function CalendarScreen({students,appointments,onAppointmentsChan
       {days.map((day,i)=>{
         const list=slots.filter(x=>x.date===day);
         return <View key={day} style={themedStyles.day}>
-          <View style={themedStyles.dayHead}><Text style={[themedStyles.dayTitle,dark&&{color:'#f8fafc'}]}>{names[i]} {day.slice(8,10)}.{day.slice(5,7)}</Text><TouchableOpacity onPress={()=>open(null,day)} style={themedStyles.addTime}><Text style={themedStyles.addTimeText}>+ Добавить время</Text></TouchableOpacity></View>
+          <View style={themedStyles.dayHead}><TouchableOpacity onPress={()=>{if(day===todayKey)setDayModal(true);}} disabled={day!==todayKey}><Text style={[themedStyles.dayTitle,dark&&{color:'#f8fafc'},day===todayKey&&{textDecorationLine:'underline',color:dark?'#facc15':'#dc2626'}]}>{names[i]} {day.slice(8,10)}.{day.slice(5,7)}{day===todayKey?' · сегодня':''}</Text></TouchableOpacity><TouchableOpacity onPress={()=>open(null,day)} style={themedStyles.addTime}><Text style={themedStyles.addTimeText}>+ Добавить время</Text></TouchableOpacity></View>
           <View style={themedStyles.slotWrap}>{list.length===0?<Text style={[themedStyles.hint,dark&&{color:'#a1a1aa'}]}>Нет свободных слотов</Text>:list.map(slot=>{
             const a=booking(slot);
-            const slotStatus=a?.status==='Проведено'?'done':a?'booked':'free';return <TouchableOpacity key={slot.id} onPress={()=>open(slot,day)} style={[themedStyles.slot,slotStatus==='booked'&&themedStyles.bookedSlot,slotStatus==='done'&&themedStyles.doneSlot]}>
+            const slotStatus=a?.status==='Проведено'?'done':a?'booked':'free';return <TouchableOpacity key={slot.id} onPress={()=>open(slot,day)} style={[themedStyles.slot,slotStatus==='booked'&&themedStyles.bookedSlot,slotStatus==='done'&&themedStyles.doneSlot,dark&&slotStatus==='done'&&{backgroundColor:'#7f1d1d',borderColor:'#ef4444'},dark&&slotStatus==='booked'&&{backgroundColor:'#713f12',borderColor:'#eab308'},dark&&slotStatus==='free'&&{backgroundColor:'#14532d',borderColor:'#22c55e'}]}>
               <Text style={[themedStyles.slotTime,slotStatus==='booked'&&themedStyles.bookedText,slotStatus==='done'&&themedStyles.doneText]}>{slot.time}</Text>{!!a&&<Text style={themedStyles.studentName}>{a.studentName}{a.kind==='additional'?' · доп.':''}</Text>}
             </TouchableOpacity>;
           })}</View>
@@ -143,6 +145,7 @@ export default function CalendarScreen({students,appointments,onAppointmentsChan
         </View>;
       })}
     </View>
+    <Modal visible={dayModal} transparent animationType="fade" onRequestClose={()=>setDayModal(false)}><View style={themedStyles.overlay}><View style={[themedStyles.modal,dark&&{backgroundColor:'#1b1d22'}]}><View style={themedStyles.modalHead}><Text style={[themedStyles.modalTitle,dark&&{color:'#f8fafc'}]}>Занятия на сегодня · {todayKey.split('-').reverse().join('.')}</Text><TouchableOpacity onPress={()=>setDayModal(false)}><Text style={themedStyles.close}>✕</Text></TouchableOpacity></View><ScrollView style={{maxHeight:480,marginTop:10}}>{appointments.filter(a=>a.date===todayKey&&a.instructorId===instructorId&&a.status!=='Отменено').sort((a,b)=>a.time.localeCompare(b.time)).map(a=><View key={a.id} style={{padding:13,borderRadius:11,marginBottom:8,backgroundColor:dark?'#24262c':'#f1f5f9',borderLeftWidth:5,borderLeftColor:a.status==='Проведено'?'#dc2626':'#16a34a'}}><Text style={{fontWeight:'900',fontSize:16,color:dark?'#f8fafc':'#1f2937'}}>{a.time} · {a.studentName}</Text><Text style={{marginTop:4,color:dark?'#cbd5e1':'#64748b'}}>{a.status} · {a.kind==='additional'?'Дополнительное занятие':'Основной курс'}</Text></View>)}{appointments.filter(a=>a.date===todayKey&&a.instructorId===instructorId&&a.status!=='Отменено').length===0&&<Text style={{padding:14,color:dark?'#cbd5e1':'#64748b'}}>На сегодня занятий нет.</Text>}</ScrollView></View></View></Modal>
     <Modal visible={!!editing} transparent animationType="slide" onRequestClose={close}>
       <View style={themedStyles.overlay}><View style={[themedStyles.modal,dark&&{backgroundColor:'#1b1d22'}]}>
         <View style={themedStyles.modalHead}><Text style={[themedStyles.modalTitle,dark&&{color:'#f8fafc'}]}>{isNew?'Добавить свободное время':'Настройки слота'}</Text><TouchableOpacity onPress={close}><Text style={themedStyles.close}>✕</Text></TouchableOpacity></View>

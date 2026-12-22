@@ -31,6 +31,7 @@ type Props = {
   payments?: Payment[];
   methodists?: Methodist[];
   theme?: 'dark'|'light';
+  scopeFilter?: string;
 };
 
 const normalizePhone = (value: string) => {
@@ -51,9 +52,9 @@ const phoneForDisplay = (value: string) => {
   const digits = value.replace(/\D/g, '');
   if (!digits) return 'Телефон не указан';
   if (digits.length === 11 && (digits[0] === '7' || digits[0] === '8')) {
-    return '+7 (***) *** ** **';
+    return `+7 (${digits.slice(1,4)}) ${digits.slice(4,7)} ${digits.slice(7,9)} ${digits.slice(9,11)}`;
   }
-  if (digits.length === 10) return '+7 (***) *** ** **';
+  if (digits.length === 10) return `+7 (${digits.slice(0,3)}) ${digits.slice(3,6)} ${digits.slice(6,8)} ${digits.slice(8,10)}`;
   return value;
 };
 
@@ -80,7 +81,7 @@ const emptyForm = {
   endDate: '',
 };
 
-export default function StudentsScreen({ students, onStudentsChange, instructors = [], appointments = [], payments = [], methodists = [], onPaymentsChange, onAppointmentsChange, theme='dark' }: Props) {
+export default function StudentsScreen({ students, onStudentsChange, instructors = [], appointments = [], payments = [], methodists = [], onPaymentsChange, onAppointmentsChange, theme='dark', scopeFilter='all' }: Props) {
   const themedStyles = useThemedStyles(styles);
   const dark=theme==='dark';
   const [items, setItems] = useState<Student[]>(students);
@@ -91,6 +92,13 @@ export default function StudentsScreen({ students, onStudentsChange, instructors
   const [form, setForm] = useState(emptyForm);
   const [photoUri,setPhotoUri]=useState('');
   const [detailStudent,setDetailStudent]=useState<Student|null>(null);
+  const [extraOpen,setExtraOpen]=useState(false);
+  const [extraLast,setExtraLast]=useState('');
+  const [extraFirst,setExtraFirst]=useState('');
+  const [extraMiddle,setExtraMiddle]=useState('');
+  const [extraPhone,setExtraPhone]=useState('');
+  const [extraAmount,setExtraAmount]=useState('');
+  const [extraInstructor,setExtraInstructor]=useState('');
   const [importPreview,setImportPreview]=useState<{students:Student[];payments:Payment[];appointments:Appointment[];summaryLessons:number;duplicates:number;invalid:number;errors:{row:number;reason:string}[]}|null>(null);
   const [assignInstructor,setAssignInstructor]=useState(false);
   const [assignMethodist,setAssignMethodist]=useState(false);
@@ -193,13 +201,15 @@ export default function StudentsScreen({ students, onStudentsChange, instructors
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
+    const qDigits = q.replace(/\D/g, '');
     return items.filter((student) => {
       const archiveMatch = showArchived ? student.archived : !student.archived;
+      const scopedMatch = scopeFilter==='all' || (scopeFilter.startsWith('i:') ? student.instructorId===scopeFilter.slice(2) : scopeFilter.startsWith('m:') ? student.methodistId===scopeFilter.slice(2) : true);
       const searchMatch =
-        !q || `${student.fullName} ${student.phone}`.toLowerCase().includes(q);
-      return archiveMatch && searchMatch;
+        !q || student.fullName.toLowerCase().includes(q) || (!!qDigits && student.phone.replace(/\D/g, '').includes(qDigits)) || `${student.fullName} ${student.phone}`.toLowerCase().includes(q);
+      return archiveMatch && searchMatch && scopedMatch;
     });
-  }, [items, query, showArchived]);
+  }, [items, query, showArchived, scopeFilter]);
 
   const setField = (key: keyof typeof emptyForm, value: string) => {
     setForm((current) => ({ ...current, [key]: value }));
@@ -308,6 +318,7 @@ export default function StudentsScreen({ students, onStudentsChange, instructors
         <TouchableOpacity style={themedStyles.primaryButton} onPress={startAdd}>
           <Text style={themedStyles.primaryButtonText}>+ Добавить ученика</Text>
         </TouchableOpacity>
+        <TouchableOpacity style={themedStyles.secondaryButton} onPress={()=>{setExtraLast('');setExtraFirst('');setExtraMiddle('');setExtraPhone('');setExtraAmount('');setExtraInstructor('');setExtraOpen(true);}}><Text style={themedStyles.secondaryButtonText}>＋ Дополнительное занятие</Text></TouchableOpacity>
         <TouchableOpacity style={themedStyles.secondaryButton} onPress={importExcel}><Text style={themedStyles.secondaryButtonText}>Импорт Excel</Text></TouchableOpacity>
         <TouchableOpacity style={themedStyles.secondaryButton} onPress={() => setShowArchived(!showArchived)}>
           <Text style={themedStyles.secondaryButtonText}>{showArchived ? 'Активные' : 'Архив'}</Text>
@@ -349,6 +360,7 @@ export default function StudentsScreen({ students, onStudentsChange, instructors
         })}
         {filtered.length === 0 && <Text style={[themedStyles.empty,dark&&{color:'#a1a1aa'}]}>Учеников пока нет.</Text>}
       </ScrollView>
+      <Modal visible={extraOpen} transparent animationType="slide" onRequestClose={()=>setExtraOpen(false)}><View style={themedStyles.modalOverlay}><KeyboardAvoidingView behavior={Platform.OS==='ios'?'padding':'height'} style={themedStyles.modalKeyboard}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={themedStyles.modalScroll}><View style={[themedStyles.formCard,dark&&{backgroundColor:'#1b1d22',borderColor:'#facc15'}]}><Text style={[themedStyles.formTitle,dark&&{color:'#f8fafc'}]}>Дополнительное занятие</Text><Text style={themedStyles.muted}>Разовая запись — постоянная карточка ученика не создаётся.</Text><TextInput style={[themedStyles.input,dark&&{backgroundColor:'#24262c',borderColor:'#3b4049',color:'#f8fafc'}]} placeholder="Фамилия" value={extraLast} onChangeText={setExtraLast}/><TextInput style={[themedStyles.input,dark&&{backgroundColor:'#24262c',borderColor:'#3b4049',color:'#f8fafc'}]} placeholder="Имя" value={extraFirst} onChangeText={setExtraFirst}/><TextInput style={[themedStyles.input,dark&&{backgroundColor:'#24262c',borderColor:'#3b4049',color:'#f8fafc'}]} placeholder="Отчество" value={extraMiddle} onChangeText={setExtraMiddle}/><TextInput style={[themedStyles.input,dark&&{backgroundColor:'#24262c',borderColor:'#3b4049',color:'#f8fafc'}]} placeholder="Номер телефона" value={extraPhone} onChangeText={setExtraPhone} keyboardType="phone-pad"/><TextInput style={[themedStyles.input,dark&&{backgroundColor:'#24262c',borderColor:'#3b4049',color:'#f8fafc'}]} placeholder="Сумма занятия, ₽" value={extraAmount} onChangeText={setExtraAmount} keyboardType="decimal-pad"/><Text style={[themedStyles.fieldLabel,dark&&{color:'#cbd5e1'}]}>Инструктор, который провёл занятие</Text><View style={themedStyles.assignmentRow}>{instructors.map(i=><TouchableOpacity key={i.id} onPress={()=>setExtraInstructor(i.id)} style={[themedStyles.assignmentChip,extraInstructor===i.id&&themedStyles.assignmentChipActive]}><Text style={themedStyles.assignmentText}>{i.fullName}</Text></TouchableOpacity>)}</View><TouchableOpacity style={themedStyles.primaryButton} onPress={()=>{const amount=Number(extraAmount.replace(',','.'));const fullName=[extraLast,extraFirst,extraMiddle].map(x=>x.trim()).filter(Boolean).join(' ');const instructor=instructors.find(i=>i.id===extraInstructor);if(!extraLast.trim()||!extraFirst.trim()||!extraPhone.trim()||!Number.isFinite(amount)||amount<=0||!instructor){Alert.alert('Заполните форму','Укажите фамилию, имя, телефон, сумму и инструктора, который провёл занятие.');return;}const payment:Payment={id:`${Date.now()}-${Math.random().toString(36).slice(2,7)}`,date:new Date().toISOString().slice(0,10),studentName:fullName,amount,note:`Разовое дополнительное занятие · Телефон: ${extraPhone.trim()}`,kind:'additional',instructorId:instructor.id,instructorName:instructor.fullName};onPaymentsChange?.([payment,...payments]);setExtraOpen(false);Alert.alert('Сохранено','Разовая запись добавлена в дополнительные поступления инструктора.');}}><Text style={themedStyles.primaryButtonText}>💾 Сохранить разовую запись</Text></TouchableOpacity><TouchableOpacity style={themedStyles.secondaryButton} onPress={()=>setExtraOpen(false)}><Text style={themedStyles.secondaryButtonText}>Отмена</Text></TouchableOpacity></View></ScrollView></KeyboardAvoidingView></View></Modal>
       <Modal visible={showForm} transparent animationType="slide" onRequestClose={() => setShowForm(false)}>
         <View style={themedStyles.modalOverlay}>
           <KeyboardAvoidingView behavior={Platform.OS==='ios'?'padding':'height'} style={themedStyles.modalKeyboard}>

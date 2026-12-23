@@ -2,12 +2,12 @@
   "expo": {
     "name": "Моя автошкола",
     "slug": "moya-avtoshkola",
-    "version": "1.0.37",
+    "version": "1.0.38",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "android": {
       "package": "ru.moyaavtoshkola.app",
-      "versionCode": 37,
+      "versionCode": 38,
       "edgeToEdgeEnabled": false,
       "softwareKeyboardLayoutMode": "pan",
       "adaptiveIcon": {

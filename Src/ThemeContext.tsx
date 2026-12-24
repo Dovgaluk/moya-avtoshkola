@@ -49,6 +49,20 @@ function recolor(value: any, theme: ThemeMode, accent: string, key=''): any {
  if (value && typeof value === 'object') {
    const out: any = {};
    Object.keys(value).forEach(k=>{out[k]=recolor(value[k],theme,accent,k)});
+   // Consistent raised/3D treatment for reusable cards, buttons, chips and modal surfaces.
+   if (typeof key === 'string' && /(title|label|name|text|caption|hint|desc|brand|value|subtitle|section)/i.test(key)) {
+     out.flexShrink = 1;
+     out.minWidth = 0;
+   }
+   if (typeof key === 'string' && /(card|button|chip|hero|modal|tile|item|row|total|stat|person|option|add|save|primary|secondary)/i.test(key)) {
+     out.elevation = Math.max(Number(out.elevation)||0, theme==='dark' ? 5 : 3);
+     out.shadowColor = '#000000';
+     out.shadowOpacity = theme==='dark' ? 0.28 : 0.14;
+     out.shadowRadius = theme==='dark' ? 7 : 5;
+     out.shadowOffset = { width: 0, height: theme==='dark' ? 4 : 3 };
+     if (out.borderWidth === undefined) out.borderWidth = 1;
+     if (out.borderColor === undefined) out.borderColor = theme==='dark' ? '#3b4049' : '#d7dce5';
+   }
    return out;
  }
  return value;

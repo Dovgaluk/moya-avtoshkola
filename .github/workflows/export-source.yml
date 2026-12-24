@@ -16,16 +16,12 @@ jobs:
 
       - name: Create source archive
         run: |
-          zip -r "$GITHUB_WORKSPACE/source-code.zip" . \
-            -x ".git/*" \
-               "node_modules/*" \
-               ".expo/*" \
-               "android/.gradle/*" \
-               "ios/Pods/*"
+          git archive --format=zip \
+            --output="$RUNNER_TEMP/source-code.zip" HEAD
 
       - name: Upload source archive
         uses: actions/upload-artifact@v4
         with:
           name: source-code
-          path: source-code.zip
+          path: ${{ runner.temp }}/source-code.zip
           retention-days: 7

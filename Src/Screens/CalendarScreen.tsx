@@ -1,12 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useThemedStyles } from '../ThemeContext';
-import { Alert, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { Appointment, Instructor, Student, WorkSlot } from '../types';
+import { Alert, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Appointment, Instructor, Student, WorkSlot, Payment } from '../types';
 
 type Props = {
   students: Student[];
   appointments: Appointment[];
   onAppointmentsChange: (items: Appointment[]) => void;
+  payments: Payment[];
+  onPaymentsChange: (items: Payment[]) => void;
   instructors: Instructor[];
   workSlots: WorkSlot[];
   onWorkSlotsChange: (items: WorkSlot[]) => void;
@@ -33,7 +35,7 @@ function Wheel({ values, value, onChange }: { values: number[]; value: number; o
   </ScrollView>;
 }
 
-export default function CalendarScreen({students,appointments,onAppointmentsChange,instructors,workSlots,onWorkSlotsChange,theme='dark',initialInstructorId}:Props) {
+export default function CalendarScreen({students,appointments,onAppointmentsChange,payments,onPaymentsChange,instructors,workSlots,onWorkSlotsChange,theme='dark',initialInstructorId}:Props) {
   const themedStyles = useThemedStyles(s);
   const dark=theme==='dark';
   const [week,setWeek]=useState(()=>monday(new Date()));
@@ -47,6 +49,9 @@ export default function CalendarScreen({students,appointments,onAppointmentsChan
   const [lessonKind,setLessonKind]=useState<'course'|'additional'>('course');
   const [studentPickerOpen,setStudentPickerOpen]=useState(false);
   const [studentSearch,setStudentSearch]=useState('');
+  const [extraOpen,setExtraOpen]=useState(false);
+  const [extraLast,setExtraLast]=useState(''); const [extraFirst,setExtraFirst]=useState(''); const [extraMiddle,setExtraMiddle]=useState(''); const [extraPhone,setExtraPhone]=useState(''); const [extraAmount,setExtraAmount]=useState('');
+  const [extraStudentId,setExtraStudentId]=useState(''); const [extraInstructorId,setExtraInstructorId]=useState(''); const [extraSearchOpen,setExtraSearchOpen]=useState(false);
   const [dayModal,setDayModal]=useState(false);
   const [now,setNow]=useState(Date.now());
   useEffect(()=>{const timer=setInterval(()=>setNow(Date.now()),30000);return()=>clearInterval(timer);},[]);
@@ -55,16 +60,20 @@ export default function CalendarScreen({students,appointments,onAppointmentsChan
   const days=useMemo(()=>Array.from({length:7},(_,i)=>{const d=new Date(week);d.setDate(d.getDate()+i);return dateKey(d);}),[week]);
   const slots=workSlots.filter(x=>x.instructorId===instructorId&&days.includes(x.date)).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
   const booking=(slot:WorkSlot)=>appointments.find(a=>a.date===slot.date&&a.time===slot.time&&a.instructorId===slot.instructorId&&a.status!=='Отменено');
+  const currentBooking=editing&&!isNew?booking(editing):undefined;
+  const bookingStarted=!!currentBooking&&now>=new Date(`${currentBooking.date}T${currentBooking.time}:00`).getTime();
   const close=()=>{setEditing(null);setIsNew(false);};
   const open=(slot:WorkSlot|null,date:string)=>{
     if(!instructorId){Alert.alert('Выберите инструктора','Сначала добавьте и выберите инструктора.');return;}
     const [h,m]=(slot?.time||'09:00').split(':').map(Number);
     const rounded=Math.round(m/15)*15;setHour((h+(rounded===60?1:0))%24);setMinute(rounded%60);setEditing(slot||{id:'',instructorId,date,time:'09:00'});setIsNew(!slot);
     const existing=slot?appointments.find(a=>a.date===slot.date&&a.time===slot.time&&a.instructorId===slot.instructorId&&a.status!=='Отменено'):undefined;setStudentId(existing?.studentId||activeStudents[0]?.id||'');setLessonKind(existing?.kind||'course');
+    setExtraLast('');setExtraFirst('');setExtraMiddle('');setExtraPhone('');setExtraAmount('');setExtraStudentId(existing?.studentId||'');setExtraInstructorId(instructorId);
   };
   const time=`${pad(hour)}:${pad(minute)}`;
   const save=()=>{
     if(!editing)return;
+    const locked=booking(editing); if(locked&&(locked.status==='Проведено'||locked.status==='Прогул')){Alert.alert('Запись зафиксирована','Проведённое занятие и прогул нельзя удалить или редактировать.');return;}
     if(workSlots.some(x=>x.instructorId===instructorId&&x.date===editing.date&&x.id!==editing.id&&overlaps90(x.time,time))||appointments.some(a=>a.instructorId===instructorId&&a.date===editing.date&&a.status!=='Отменено'&&overlaps90(a.time,time))){Alert.alert('Время пересекается','Между началами соседних занятий должно быть не менее 1 часа 30 минут.');return;}
     if(isNew) onWorkSlotsChange([...workSlots,{id:makeId(),instructorId,date:editing.date,time}]);
     else {
@@ -75,6 +84,7 @@ export default function CalendarScreen({students,appointments,onAppointmentsChan
   };
   const remove=()=>{
     if(!editing||isNew)return;
+    const locked=booking(editing); if(locked&&(locked.status==='Проведено'||locked.status==='Прогул')){Alert.alert('Запись зафиксирована','Проведённое занятие и прогул нельзя удалить.');return;}
     if(booking(editing)){Alert.alert('Слот занят','Сначала отмените запись ученика.');return;}
     Alert.alert('Удалить свободный слот?',`${editing.date.split('-').reverse().join('.')} · ${editing.time}`,[
       {text:'Отмена',style:'cancel'},
@@ -83,6 +93,7 @@ export default function CalendarScreen({students,appointments,onAppointmentsChan
   };
   const book=()=>{
     if(!editing)return;
+    if(currentBooking&&(currentBooking.status==='Проведено'||currentBooking.status==='Прогул')){Alert.alert('Запись зафиксирована','Проведённое занятие и прогул нельзя редактировать.');return;}
     const student=activeStudents.find(x=>x.id===studentId);
     if(!student){Alert.alert('Выберите ученика','Сначала добавьте ученика.');return;}
     const existing=appointments.find(a=>a.date===editing.date&&a.time===editing.time&&a.instructorId===instructorId&&a.status!=='Отменено');
@@ -95,7 +106,7 @@ export default function CalendarScreen({students,appointments,onAppointmentsChan
     close();
   };
   const cancelBooking=(slot:WorkSlot)=>{
-    const a=booking(slot);if(!a)return;
+    const a=booking(slot);if(!a)return; if(a.status==='Проведено'||a.status==='Прогул'){Alert.alert('Запись зафиксирована','Проведённое занятие и прогул нельзя отменить.');return;}
     Alert.alert('Отменить запись?',`Ученик: ${a.studentName}`,[{text:'Назад',style:'cancel'},{text:'Отменить запись',style:'destructive',onPress:()=>onAppointmentsChange(appointments.map(x=>x.id===a.id?{...x,status:'Отменено'}:x))}]);
   };
   const copy=(from:string,to:string)=>{
@@ -121,12 +132,23 @@ export default function CalendarScreen({students,appointments,onAppointmentsChan
     Alert.alert('Готово',`Добавлено свободных слотов: ${additions.length}. Существующие записи не изменялись.`);
   };
   const shift=(n:number)=>{const d=new Date(week);d.setDate(d.getDate()+7*n);setWeek(d);close();};
-  const currentBooking=editing&&!isNew?booking(editing):undefined;
-  const bookingStarted=!!currentBooking&&now>=new Date(`${currentBooking.date}T${currentBooking.time}:00`).getTime();
+
   // Статус можно переключать в обе стороны. Поле lessonDeducted не сбрасываем:
   // первое изменение со статуса «Запланировано» списывает занятие в родительском обработчике,
   // дальнейшие переключения меняют только статус и цвет, не создавая повторного списания.
   const markAttendance=(status:'Проведено'|'Прогул')=>{if(!currentBooking||currentBooking.status===status)return;const updated=appointments.map(a=>a.id===currentBooking.id?{...a,status}:a);onAppointmentsChange(updated);close();};
+  const openAdditionalForm=()=>{setLessonKind('additional');if(currentBooking&&currentBooking.status!=='Запланировано'){Alert.alert('Занятие уже зафиксировано','Для проведённого занятия тип и данные записи менять нельзя.');return;}setExtraLast('');setExtraFirst('');setExtraMiddle('');setExtraPhone('');setExtraAmount('');setExtraStudentId('');setExtraInstructorId(instructorId);setExtraOpen(true);};
+  const saveAdditional=()=>{
+    const value=Number(extraAmount.replace(',','.')); const typedName=[extraLast,extraFirst,extraMiddle].map(x=>x.trim()).filter(Boolean).join(' ');
+    const selected=students.find(x=>x.id===extraStudentId); const instructor=instructors.find(x=>x.id===extraInstructorId);
+    const fullName=selected?.fullName||typedName;
+    if(!fullName.trim()||!Number.isFinite(value)||value<=0||!instructor){Alert.alert('Проверьте форму','Укажите фамилию (или выберите ученика), сумму и инструктора.');return;}
+    const payment:Payment={id:makeId(),date:editing?.date||todayKey,studentName:fullName,studentId:selected?.id,amount:value,note:`Дополнительное занятие${extraPhone.trim()?` · Телефон: ${extraPhone.trim()}`:''}`,method:'Наличные',kind:'additional',instructorId:instructor.id,instructorName:instructor.fullName};
+    const existing=currentBooking; const appointment:Appointment={id:existing?.id||makeId(),date:editing?.date||todayKey,time:editing?time:'09:00',duration:1.5,studentId:selected?.id||`external-${payment.id}`,studentName:fullName,status:existing?.status||'Запланировано',note:existing?.note||'',instructorId:instructor.id,kind:'additional',lessonDeducted:existing?.lessonDeducted};
+    if(editing&&isNew)onWorkSlotsChange([...workSlots,{id:makeId(),instructorId:instructor.id,date:editing.date,time}]);
+    onAppointmentsChange(existing?appointments.map(a=>a.id===existing.id?appointment:a):[...appointments,appointment]);
+    onPaymentsChange([payment,...payments]); setExtraOpen(false);close(); Alert.alert('Сохранено','Дополнительное занятие добавлено в расписание и кассу. Если ученик найден, запись привязана к его карточке.');
+  };
 
   return <ScrollView style={[themedStyles.screen,dark&&{backgroundColor:'#101114'}]} contentContainerStyle={themedStyles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
     <Text style={[themedStyles.heading,dark&&{color:'#f8fafc'}]}>Расписание занятий</Text>
@@ -163,16 +185,17 @@ export default function CalendarScreen({students,appointments,onAppointmentsChan
     </View>
     <Modal visible={dayModal} transparent animationType="fade" onRequestClose={()=>setDayModal(false)}><View style={themedStyles.overlay}><View style={[themedStyles.modal,dark&&{backgroundColor:'#1b1d22'}]}><View style={themedStyles.modalHead}><Text style={[themedStyles.modalTitle,dark&&{color:'#f8fafc'}]}>Занятия на сегодня · {todayKey.split('-').reverse().join('.')}</Text><TouchableOpacity onPress={()=>setDayModal(false)}><Text style={themedStyles.close}>✕</Text></TouchableOpacity></View><ScrollView style={{maxHeight:480,marginTop:10}}>{appointments.filter(a=>a.date===todayKey&&a.instructorId===instructorId&&a.status!=='Отменено').sort((a,b)=>a.time.localeCompare(b.time)).map(a=><View key={a.id} style={{padding:13,borderRadius:11,marginBottom:8,backgroundColor:dark?'#24262c':'#f1f5f9',borderLeftWidth:5,borderLeftColor:a.status==='Проведено'?'#dc2626':'#16a34a'}}><Text style={{fontWeight:'900',fontSize:16,color:dark?'#f8fafc':'#1f2937'}}>{a.time} · {a.studentName}</Text><Text style={{marginTop:4,color:dark?'#cbd5e1':'#64748b'}}>{a.status} · {a.kind==='additional'?'Дополнительное занятие':'Основной курс'}</Text></View>)}{appointments.filter(a=>a.date===todayKey&&a.instructorId===instructorId&&a.status!=='Отменено').length===0&&<Text style={{padding:14,color:dark?'#cbd5e1':'#64748b'}}>На сегодня занятий нет.</Text>}</ScrollView></View></View></Modal>
     <Modal visible={!!editing} transparent animationType="slide" onRequestClose={close}>
-      <View style={themedStyles.overlay}><View style={[themedStyles.modal,dark&&{backgroundColor:'#1b1d22'}]}>
+      <View style={themedStyles.overlay}><KeyboardAvoidingView behavior={Platform.OS==='ios'?'padding':'height'} style={{width:'100%',maxHeight:'94%'}}><ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator contentContainerStyle={{flexGrow:1,justifyContent:'center'}}><View style={[themedStyles.modal,{maxHeight:undefined},dark&&{backgroundColor:'#1b1d22'}]}>
         <View style={themedStyles.modalHead}><Text style={[themedStyles.modalTitle,dark&&{color:'#f8fafc'}]}>{isNew?'Добавить свободное время':'Настройки слота'}</Text><TouchableOpacity onPress={close}><Text style={themedStyles.close}>✕</Text></TouchableOpacity></View>
         {!!editing&&<Text style={[themedStyles.modalSub,dark&&{color:'#a1a1aa'}]}>{editing.date.split('-').reverse().join('.')} · {instructors.find(x=>x.id===instructorId)?.fullName||'Инструктор'}</Text>}
         <Text style={[themedStyles.label,dark&&{color:'#cbd5e1'}]}>Время начала</Text>
         <View style={themedStyles.wheelRow}><View style={themedStyles.wheelCol}><Text style={themedStyles.caption}>ЧАСЫ</Text><Wheel values={Array.from({length:24},(_,i)=>i)} value={hour} onChange={setHour}/></View><Text style={themedStyles.colon}>:</Text><View style={themedStyles.wheelCol}><Text style={themedStyles.caption}>МИНУТЫ</Text><Wheel values={[0,15,30,45]} value={minute} onChange={setMinute}/></View></View>
-        {<><Text style={[themedStyles.label,dark&&{color:'#cbd5e1'}]}>Тип занятия</Text><View style={themedStyles.chips}><TouchableOpacity disabled={!!currentBooking&&currentBooking.status!=='Запланировано'} onPress={()=>setLessonKind('course')} style={[themedStyles.chip,lessonKind==='course'&&themedStyles.chipOn]}><Text style={[themedStyles.chipText,lessonKind==='course'&&themedStyles.chipTextOn]}>Основной курс</Text></TouchableOpacity><TouchableOpacity disabled={!!currentBooking&&currentBooking.status!=='Запланировано'} onPress={()=>setLessonKind('additional')} style={[themedStyles.chip,lessonKind==='additional'&&themedStyles.chipOn]}><Text style={[themedStyles.chipText,lessonKind==='additional'&&themedStyles.chipTextOn]}>Доп. занятие</Text></TouchableOpacity></View>{currentBooking&&currentBooking.status!=='Запланировано'&&<Text style={themedStyles.hint}>После фиксации статуса тип занятия не меняется.</Text>}<Text style={[themedStyles.label,dark&&{color:'#cbd5e1'}]}>Ученик</Text>{activeStudents.length===0?<Text style={[themedStyles.hint,dark&&{color:'#a1a1aa'}]}>Сначала добавьте ученика в разделе «Ученики».</Text>:<TouchableOpacity disabled={!!currentBooking&&currentBooking.status!=='Запланировано'} onPress={()=>{setStudentSearch('');setStudentPickerOpen(true);}} style={[themedStyles.studentRow,themedStyles.studentOn,{borderRadius:10,borderWidth:1,borderColor:'#facc15'}]}><Text style={[themedStyles.studentText,themedStyles.studentTextOn]}>{activeStudents.find(x=>x.id===studentId)?.fullName||'Выбрать ученика'}</Text><Text style={themedStyles.check}>⌕</Text></TouchableOpacity>}{currentBooking&&bookingStarted&&<><Text style={[themedStyles.label,dark&&{color:'#cbd5e1'}]}>Статус занятия</Text><TouchableOpacity disabled={currentBooking.status==='Прогул'} onPress={()=>markAttendance('Прогул')} style={[themedStyles.primary,{backgroundColor:'#FFFFFF',borderWidth:1,borderColor:'#d1d5db',opacity:currentBooking.status==='Прогул'?0.55:1}]}><Text style={[themedStyles.primaryText,{color:'#111827'}]}>{currentBooking.status==='Прогул'?'✓ Прогул (текущий статус)':'Изменить статус на «Прогул»'}</Text></TouchableOpacity><TouchableOpacity disabled={currentBooking.status==='Проведено'} onPress={()=>markAttendance('Проведено')} style={[themedStyles.primary,{backgroundColor:'#A15D49',opacity:currentBooking.status==='Проведено'?0.55:1}]}><Text style={themedStyles.primaryText}>{currentBooking.status==='Проведено'?'✓ Проведено (текущий статус)':'Вернуть статус «Проведено»'}</Text></TouchableOpacity></>}{currentBooking&&<TouchableOpacity onPress={()=>editing&&cancelBooking(editing)} style={themedStyles.cancelBooking}><Text style={themedStyles.cancelBookingText}>Отменить запись ученика</Text></TouchableOpacity>}</>}
-        <TouchableOpacity onPress={isNew?save:book} style={themedStyles.primary}><Text style={themedStyles.primaryText}>💾 Сохранить изменения</Text></TouchableOpacity>
+        {<><Text style={[themedStyles.label,dark&&{color:'#cbd5e1'}]}>Тип занятия</Text><View style={themedStyles.chips}><TouchableOpacity disabled={!!currentBooking&&currentBooking.status!=='Запланировано'} onPress={()=>setLessonKind('course')} style={[themedStyles.chip,lessonKind==='course'&&themedStyles.chipOn]}><Text style={[themedStyles.chipText,lessonKind==='course'&&themedStyles.chipTextOn]}>Основной курс</Text></TouchableOpacity><TouchableOpacity disabled={!!currentBooking&&currentBooking.status!=='Запланировано'} onPress={openAdditionalForm} style={[themedStyles.chip,lessonKind==='additional'&&themedStyles.chipOn]}><Text style={[themedStyles.chipText,lessonKind==='additional'&&themedStyles.chipTextOn]}>Доп. занятие</Text></TouchableOpacity></View>{currentBooking&&currentBooking.status!=='Запланировано'&&<Text style={themedStyles.hint}>После фиксации статуса тип занятия не меняется.</Text>}<Text style={[themedStyles.label,dark&&{color:'#cbd5e1'}]}>Ученик</Text>{activeStudents.length===0?<Text style={[themedStyles.hint,dark&&{color:'#a1a1aa'}]}>Сначала добавьте ученика в разделе «Ученики».</Text>:<TouchableOpacity disabled={!!currentBooking&&currentBooking.status!=='Запланировано'} onPress={()=>{setStudentSearch('');setStudentPickerOpen(true);}} style={[themedStyles.studentRow,themedStyles.studentOn,{borderRadius:10,borderWidth:1,borderColor:'#facc15'}]}><Text style={[themedStyles.studentText,themedStyles.studentTextOn]}>{activeStudents.find(x=>x.id===studentId)?.fullName||'Выбрать ученика'}</Text><Text style={themedStyles.check}>⌕</Text></TouchableOpacity>}{currentBooking&&bookingStarted&&<><Text style={[themedStyles.label,dark&&{color:'#cbd5e1'}]}>Статус занятия</Text><TouchableOpacity disabled={currentBooking.status==='Прогул'} onPress={()=>markAttendance('Прогул')} style={[themedStyles.primary,{backgroundColor:'#FFFFFF',borderWidth:1,borderColor:'#d1d5db',opacity:currentBooking.status==='Прогул'?0.55:1}]}><Text style={[themedStyles.primaryText,{color:'#111827'}]}>{currentBooking.status==='Прогул'?'✓ Прогул (текущий статус)':'Изменить статус на «Прогул»'}</Text></TouchableOpacity><TouchableOpacity disabled={currentBooking.status==='Проведено'} onPress={()=>markAttendance('Проведено')} style={[themedStyles.primary,{backgroundColor:'#A15D49',opacity:currentBooking.status==='Проведено'?0.55:1}]}><Text style={themedStyles.primaryText}>{currentBooking.status==='Проведено'?'✓ Проведено (текущий статус)':'Вернуть статус «Проведено»'}</Text></TouchableOpacity></>}{currentBooking&&<TouchableOpacity onPress={()=>editing&&cancelBooking(editing)} style={themedStyles.cancelBooking}><Text style={themedStyles.cancelBookingText}>Отменить запись ученика</Text></TouchableOpacity>}</>}
+        {currentBooking&&(currentBooking.status==='Проведено'||currentBooking.status==='Прогул')?<Text style={[themedStyles.hint,{marginTop:12,color:dark?'#facc15':'#92400e'}]}>Запись зафиксирована. Редактирование, отмена и удаление недоступны.</Text>:<TouchableOpacity onPress={isNew?save:book} style={themedStyles.primary}><Text style={themedStyles.primaryText}>💾 Сохранить изменения</Text></TouchableOpacity>}
         {!isNew&&!currentBooking&&<TouchableOpacity onPress={remove} style={themedStyles.delete}><Text style={themedStyles.deleteText}>Удалить слот</Text></TouchableOpacity>}
-      </View></View>
+      </View></ScrollView></KeyboardAvoidingView></View>
     </Modal>
+    <Modal visible={extraOpen} transparent animationType="slide" onRequestClose={()=>setExtraOpen(false)}><View style={themedStyles.overlay}><KeyboardAvoidingView behavior={Platform.OS==='ios'?'padding':'height'} style={{width:'100%',maxHeight:'94%'}}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{flexGrow:1,justifyContent:'center'}}><View style={[themedStyles.modal,{maxHeight:undefined},dark&&{backgroundColor:'#1b1d22'}]}><View style={themedStyles.modalHead}><Text style={[themedStyles.modalTitle,dark&&{color:'#f8fafc'}]}>Разовое дополнительное занятие</Text><TouchableOpacity onPress={()=>setExtraOpen(false)}><Text style={themedStyles.close}>✕</Text></TouchableOpacity></View><Text style={[themedStyles.label,dark&&{color:'#cbd5e1'}]}>Фамилия / поиск ученика</Text><TextInput value={extraLast} onFocus={()=>setExtraSearchOpen(true)} onChangeText={v=>{setExtraLast(v);setExtraStudentId('');setExtraSearchOpen(true);}} placeholder="Введите фамилию или ФИО" placeholderTextColor={dark?'#94a3b8':'#64748b'} style={[themedStyles.input,dark&&{backgroundColor:'#24262c',borderColor:'#3b4049',color:'#f8fafc'}]}/>{extraSearchOpen&&extraLast.trim().length>0&&<View style={{maxHeight:170,borderWidth:1,borderColor:dark?'#3b4049':'#cbd5e1',borderRadius:10,marginTop:6}}><ScrollView keyboardShouldPersistTaps="handled">{students.filter(x=>!x.deletedAt&&x.fullName.toLowerCase().includes(extraLast.trim().toLowerCase())).slice(0,30).map(x=><TouchableOpacity key={x.id} onPress={()=>{setExtraStudentId(x.id);setExtraLast(x.fullName.split(/\s+/)[0]||x.fullName);const parts=x.fullName.split(/\s+/);setExtraFirst(parts[1]||'');setExtraMiddle(parts.slice(2).join(' '));setExtraSearchOpen(false);}} style={themedStyles.studentRow}><Text style={[themedStyles.studentText,dark&&{color:'#f8fafc'}]}>{x.fullName}{x.archived?' · архив':''}</Text></TouchableOpacity>)}{students.filter(x=>!x.deletedAt&&x.fullName.toLowerCase().includes(extraLast.trim().toLowerCase())).length===0&&<Text style={[themedStyles.hint,{padding:10}]}>Совпадений нет — можно оставить введённые данные как разовую запись.</Text>}</ScrollView></View>}<Text style={[themedStyles.label,dark&&{color:'#cbd5e1'}]}>Имя</Text><TextInput value={extraFirst} onChangeText={setExtraFirst} placeholder="Имя" style={[themedStyles.input,dark&&{backgroundColor:'#24262c',color:'#f8fafc'}]}/><Text style={[themedStyles.label,dark&&{color:'#cbd5e1'}]}>Отчество</Text><TextInput value={extraMiddle} onChangeText={setExtraMiddle} placeholder="Отчество" style={[themedStyles.input,dark&&{backgroundColor:'#24262c',color:'#f8fafc'}]}/><Text style={[themedStyles.label,dark&&{color:'#cbd5e1'}]}>Телефон</Text><TextInput value={extraPhone} onChangeText={setExtraPhone} placeholder="Номер телефона" keyboardType="phone-pad" style={[themedStyles.input,dark&&{backgroundColor:'#24262c',color:'#f8fafc'}]}/><Text style={[themedStyles.label,dark&&{color:'#cbd5e1'}]}>Сумма, ₽</Text><TextInput value={extraAmount} onChangeText={setExtraAmount} placeholder="Сумма занятия" keyboardType="decimal-pad" style={[themedStyles.input,dark&&{backgroundColor:'#24262c',color:'#f8fafc'}]}/><Text style={[themedStyles.label,dark&&{color:'#cbd5e1'}]}>Кто фактически провёл занятие?</Text><View style={themedStyles.chips}>{instructors.map(i=><TouchableOpacity key={i.id} onPress={()=>setExtraInstructorId(i.id)} style={[themedStyles.chip,extraInstructorId===i.id&&themedStyles.chipOn]}><Text style={[themedStyles.chipText,extraInstructorId===i.id&&themedStyles.chipTextOn]}>{i.fullName}</Text></TouchableOpacity>)}</View><TouchableOpacity onPress={saveAdditional} style={themedStyles.primary}><Text style={themedStyles.primaryText}>💾 Сохранить допзанятие</Text></TouchableOpacity><TouchableOpacity onPress={()=>setExtraOpen(false)} style={themedStyles.delete}><Text style={themedStyles.deleteText}>Отмена</Text></TouchableOpacity></View></ScrollView></KeyboardAvoidingView></View></Modal>
     <Modal visible={studentPickerOpen} transparent animationType="fade" onRequestClose={()=>setStudentPickerOpen(false)}><View style={themedStyles.overlay}><View style={[themedStyles.modal,dark&&{backgroundColor:'#1b1d22'}]}><View style={themedStyles.modalHead}><Text style={[themedStyles.modalTitle,dark&&{color:'#f8fafc'}]}>Выбор ученика</Text><TouchableOpacity onPress={()=>setStudentPickerOpen(false)}><Text style={themedStyles.close}>✕</Text></TouchableOpacity></View><TextInput value={studentSearch} onChangeText={setStudentSearch} placeholder="Поиск по фамилии или ФИО" placeholderTextColor={dark?'#94a3b8':'#64748b'} autoFocus style={[themedStyles.input,dark&&{backgroundColor:'#24262c',borderColor:'#3b4049',color:'#f8fafc'}]}/><ScrollView style={{maxHeight:360,marginTop:8}} keyboardShouldPersistTaps="handled">{activeStudents.filter(x=>x.fullName.toLowerCase().includes(studentSearch.trim().toLowerCase())).map(x=><TouchableOpacity key={x.id} onPress={()=>{setStudentId(x.id);setStudentPickerOpen(false);}} style={themedStyles.studentRow}><Text style={[themedStyles.studentText,dark&&{color:'#f8fafc'}]}>{x.fullName}</Text>{studentId===x.id&&<Text style={themedStyles.check}>✓</Text>}</TouchableOpacity>)}{activeStudents.filter(x=>x.fullName.toLowerCase().includes(studentSearch.trim().toLowerCase())).length===0&&<Text style={[themedStyles.hint,{padding:12}]}>Ученики не найдены.</Text>}</ScrollView></View></View></Modal>
   </ScrollView>;
 }

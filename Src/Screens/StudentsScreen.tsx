@@ -1,7 +1,7 @@
+import { showAppDialog } from '../Components/AppDialog';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useThemedStyles } from '../ThemeContext';
 import {
-  Alert,
   Linking,
   Image,
   Modal,
@@ -110,7 +110,7 @@ export default function StudentsScreen({ students, onStudentsChange, instructors
   const [importMethodistId,setImportMethodistId]=useState('');
   const [instructorSearch,setInstructorSearch]=useState('');
   const [methodistSearch,setMethodistSearch]=useState('');
-  const pickPhoto=async()=>{try{const permission=await ImagePicker.requestMediaLibraryPermissionsAsync();if(!permission.granted){Alert.alert('Нет доступа к фото','Разреши доступ к галерее в настройках телефона.');return;}const result=await ImagePicker.launchImageLibraryAsync({mediaTypes:['images'],allowsEditing:true,aspect:[1,1],quality:0.8});if(!result.canceled&&result.assets[0])setPhotoUri(result.assets[0].uri);}catch{Alert.alert('Ошибка','Не удалось открыть галерею.');}};
+  const pickPhoto=async()=>{try{const permission=await ImagePicker.requestMediaLibraryPermissionsAsync();if(!permission.granted){showAppDialog('Нет доступа к фото','Разреши доступ к галерее в настройках телефона.');return;}const result=await ImagePicker.launchImageLibraryAsync({mediaTypes:['images'],allowsEditing:true,aspect:[1,1],quality:0.8});if(!result.canceled&&result.assets[0])setPhotoUri(result.assets[0].uri);}catch{showAppDialog('Ошибка','Не удалось открыть галерею.');}};
 
   useEffect(() => {
     setItems(students);
@@ -182,17 +182,17 @@ export default function StudentsScreen({ students, onStudentsChange, instructors
           }
         }catch(error:any){invalid++;rowErrors.push({row:rowIndex+2,reason:error?.message||'Ошибка обработки строки'});}
       }
-      if(!incoming.length&&!importedPayments.length&&!importedAppointments.length){Alert.alert('Импорт не выполнен',`Новых учеников и записей не найдено. Дубликатов: ${skipped}. Проблемных строк: ${invalid}.`);return;}
+      if(!incoming.length&&!importedPayments.length&&!importedAppointments.length){showAppDialog('Импорт не выполнен',`Новых учеников и записей не найдено. Дубликатов: ${skipped}. Проблемных строк: ${invalid}.`);return;}
       setImportPreview({students:incoming,payments:importedPayments,appointments:importedAppointments,summaryLessons,duplicates:skipped,invalid,errors:rowErrors});
       setAssignInstructor(false);setAssignMethodist(false);setLeaveUnassigned(true);setImportInstructorId('');setImportMethodistId('');setInstructorSearch('');setMethodistSearch('');
-    }catch(e:any){Alert.alert('Ошибка импорта',e?.message||'Не удалось прочитать Excel-файл. Поддерживаются .xlsx и .xls.');}
+    }catch(e:any){showAppDialog('Ошибка импорта',e?.message||'Не удалось прочитать Excel-файл. Поддерживаются .xlsx и .xls.');}
   };
 
   const confirmImport=()=>{
     if(!importPreview)return;
-    if(assignInstructor&&!importInstructorId){Alert.alert('Выберите инструктора','Укажите активного инструктора для назначения импортируемым ученикам.');return;}
-    if(assignMethodist&&!importMethodistId){Alert.alert('Выберите методиста','Укажите активного методиста для назначения импортируемым ученикам.');return;}
-    if(!assignInstructor&&!assignMethodist&&!leaveUnassigned){Alert.alert('Выберите назначение','Назначьте сотрудника или включите «Оставить без назначения».');return;}
+    if(assignInstructor&&!importInstructorId){showAppDialog('Выберите инструктора','Укажите активного инструктора для назначения импортируемым ученикам.');return;}
+    if(assignMethodist&&!importMethodistId){showAppDialog('Выберите методиста','Укажите активного методиста для назначения импортируемым ученикам.');return;}
+    if(!assignInstructor&&!assignMethodist&&!leaveUnassigned){showAppDialog('Выберите назначение','Назначьте сотрудника или включите «Оставить без назначения».');return;}
     const nextStudents=importPreview.students.map(st=>({...st,instructorId:assignInstructor?importInstructorId:undefined,methodistId:assignMethodist?importMethodistId:undefined}));
     const instructor=instructors.find(x=>x.id===importInstructorId);
     const nextPayments=importPreview.payments.map(p=>({...p,instructorId:assignInstructor?importInstructorId:p.instructorId,instructorName:assignInstructor?instructor?.fullName:p.instructorName}));
@@ -200,7 +200,7 @@ export default function StudentsScreen({ students, onStudentsChange, instructors
     if(nextStudents.length)updateItems([...nextStudents,...items]);
     if(nextPayments.length)onPaymentsChange?.([...payments,...nextPayments]);
     if(nextAppointments.length)onAppointmentsChange?.([...appointments,...nextAppointments]);
-    const count=nextStudents.length,payCount=nextPayments.length,lessonCount=nextAppointments.length;setImportPreview(null);Alert.alert('Импорт завершён',`Новых учеников: ${count}. Платежей: ${payCount}. Исторических занятий с датой: ${lessonCount}. По сводке карточек проведено: ${importPreview.summaryLessons}. Дубликатов пропущено: ${importPreview.duplicates}.` );
+    const count=nextStudents.length,payCount=nextPayments.length,lessonCount=nextAppointments.length;setImportPreview(null);showAppDialog('Импорт завершён',`Новых учеников: ${count}. Платежей: ${payCount}. Исторических занятий с датой: ${lessonCount}. По сводке карточек проведено: ${importPreview.summaryLessons}. Дубликатов пропущено: ${importPreview.duplicates}.` );
   };
 
   const filtered = useMemo(() => {
@@ -250,7 +250,7 @@ export default function StudentsScreen({ students, onStudentsChange, instructors
   const saveStudent = () => {
     const fullName = form.fullName.trim();
     if (!fullName) {
-      Alert.alert('Нужно ФИО', 'Введите фамилию, имя и отчество ученика.');
+      showAppDialog('Нужно ФИО', 'Введите фамилию, имя и отчество ученика.');
       return;
     }
 
@@ -289,12 +289,12 @@ export default function StudentsScreen({ students, onStudentsChange, instructors
     setShowForm(false);
   };
 
-  const moveToTrash = (student: Student) => { Alert.alert('Переместить в корзину?', `Карточка ученика «${student.fullName}» будет скрыта. История занятий и оплат сохранится.`, [{text:'Отмена',style:'cancel'},{text:'В корзину',style:'destructive',onPress:()=>{updateItems(items.map(x=>x.id===student.id?{...x,deletedAt:new Date().toISOString()}:x));setDetailStudent(null);}}]); };
+  const moveToTrash = (student: Student) => { showAppDialog('Переместить в корзину?', `Карточка ученика «${student.fullName}» будет скрыта. История занятий и оплат сохранится.`, [{text:'Отмена',style:'cancel'},{text:'В корзину',style:'destructive',onPress:()=>{updateItems(items.map(x=>x.id===student.id?{...x,deletedAt:new Date().toISOString()}:x));setDetailStudent(null);}}]); };
   const restoreFromTrash = (student:Student) => { updateItems(items.map(x=>x.id===student.id?{...x,deletedAt:undefined}:x)); };
 
   const toggleArchive = (student: Student) => {
     const action = student.archived ? 'вернуть из архива' : 'переместить в архив';
-    Alert.alert('Подтверждение', `Вы хотите ${action} ученика ${student.fullName}?`, [
+    showAppDialog('Подтверждение', `Вы хотите ${action} ученика ${student.fullName}?`, [
       { text: 'Отмена', style: 'cancel' },
       {
         text: 'Да',
@@ -307,7 +307,7 @@ export default function StudentsScreen({ students, onStudentsChange, instructors
 
   const addHours = (student: Student) => {
     updateItems(items.map(item=>{if(item.id!==student.id)return item;const drivenHours=(Number(item.drivenHours)||0)+2;const completed=Math.floor(drivenHours/2)>=item.packageLessons;return {...item,drivenHours,archived:item.archiveWhenComplete&&completed?true:item.archived,archiveWhenComplete:item.archiveWhenComplete&&completed?false:item.archiveWhenComplete};}));
-    Alert.alert('Занятие добавлено', 'Добавлено одно занятие. Остаток занятий пересчитан автоматически.');
+    showAppDialog('Занятие добавлено', 'Добавлено одно занятие. Остаток занятий пересчитан автоматически.');
   };
   const toggleArchiveWhenComplete=(student:Student)=>{const next=!student.archiveWhenComplete;const alreadyComplete=Math.floor(student.drivenHours/2)>=student.packageLessons;updateItems(items.map(item=>item.id===student.id?{...item,archiveWhenComplete:next&&!alreadyComplete?true:false,archived:next&&alreadyComplete?true:item.archived}:item));};
 
@@ -372,7 +372,7 @@ export default function StudentsScreen({ students, onStudentsChange, instructors
         })}
         {filtered.length === 0 && <Text style={[themedStyles.empty,dark&&{color:'#a1a1aa'}]}>Учеников пока нет.</Text>}
       </ScrollView>
-      <Modal visible={extraOpen} transparent animationType="slide" onRequestClose={()=>setExtraOpen(false)}><View style={themedStyles.modalOverlay}><KeyboardAvoidingView behavior={Platform.OS==='ios'?'padding':'height'} style={themedStyles.modalKeyboard}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={themedStyles.modalScroll}><View style={[themedStyles.formCard,dark&&{backgroundColor:'#1b1d22',borderColor:'#facc15'}]}><Text style={[themedStyles.formTitle,dark&&{color:'#f8fafc'}]}>Дополнительное занятие</Text><Text style={themedStyles.muted}>Разовая запись — постоянная карточка ученика не создаётся.</Text><TextInput style={[themedStyles.input,dark&&{backgroundColor:'#24262c',borderColor:'#3b4049',color:'#f8fafc'}]} placeholder="Фамилия (необязательно)" value={extraLast} onChangeText={setExtraLast}/><TextInput style={[themedStyles.input,dark&&{backgroundColor:'#24262c',borderColor:'#3b4049',color:'#f8fafc'}]} placeholder="Имя (необязательно)" value={extraFirst} onChangeText={setExtraFirst}/><TextInput style={[themedStyles.input,dark&&{backgroundColor:'#24262c',borderColor:'#3b4049',color:'#f8fafc'}]} placeholder="Отчество (необязательно)" value={extraMiddle} onChangeText={setExtraMiddle}/><TextInput style={[themedStyles.input,dark&&{backgroundColor:'#24262c',borderColor:'#3b4049',color:'#f8fafc'}]} placeholder="Номер телефона (необязательно)" value={extraPhone} onChangeText={setExtraPhone} keyboardType="phone-pad"/><TextInput style={[themedStyles.input,dark&&{backgroundColor:'#24262c',borderColor:'#3b4049',color:'#f8fafc'}]} placeholder="Сумма занятия, ₽" value={extraAmount} onChangeText={setExtraAmount} keyboardType="decimal-pad"/><Text style={[themedStyles.fieldLabel,dark&&{color:'#cbd5e1'}]}>Инструктор, который провёл занятие</Text><View style={themedStyles.assignmentRow}>{instructors.map(i=><TouchableOpacity key={i.id} onPress={()=>setExtraInstructor(i.id)} style={[themedStyles.assignmentChip,extraInstructor===i.id&&themedStyles.assignmentChipActive]}><Text style={themedStyles.assignmentText}>{i.fullName}</Text></TouchableOpacity>)}</View><TouchableOpacity style={themedStyles.primaryButton} onPress={()=>{const amount=Number(extraAmount.replace(',','.'));const fullName=[extraLast,extraFirst,extraMiddle].map(x=>x.trim()).filter(Boolean).join(' ');const instructor=instructors.find(i=>i.id===extraInstructor);if(!Number.isFinite(amount)||amount<=0||!instructor){Alert.alert('Заполните форму','Укажите сумму и инструктора, который фактически провёл занятие. ФИО и телефон можно не заполнять.');return;}const payment:Payment={id:`${Date.now()}-${Math.random().toString(36).slice(2,7)}`,date:new Date().toISOString().slice(0,10),studentName:fullName||'Разовое дополнительное занятие',amount,note:`Разовое дополнительное занятие${extraPhone.trim()?` · Телефон: ${extraPhone.trim()}`:''}`,kind:'additional',instructorId:instructor.id,instructorName:instructor.fullName};onPaymentsChange?.([payment,...payments]);setExtraOpen(false);Alert.alert('Сохранено','Разовая запись добавлена в дополнительные поступления инструктора.');}}><Text style={themedStyles.primaryButtonText}>💾 Сохранить разовую запись</Text></TouchableOpacity><TouchableOpacity style={themedStyles.secondaryButton} onPress={()=>setExtraOpen(false)}><Text style={themedStyles.secondaryButtonText}>Отмена</Text></TouchableOpacity></View></ScrollView></KeyboardAvoidingView></View></Modal>
+      <Modal visible={extraOpen} transparent animationType="slide" onRequestClose={()=>setExtraOpen(false)}><View style={themedStyles.modalOverlay}><KeyboardAvoidingView behavior={Platform.OS==='ios'?'padding':'height'} style={themedStyles.modalKeyboard}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={themedStyles.modalScroll}><View style={[themedStyles.formCard,dark&&{backgroundColor:'#1b1d22',borderColor:'#facc15'}]}><Text style={[themedStyles.formTitle,dark&&{color:'#f8fafc'}]}>Дополнительное занятие</Text><Text style={themedStyles.muted}>Разовая запись — постоянная карточка ученика не создаётся.</Text><TextInput style={[themedStyles.input,dark&&{backgroundColor:'#24262c',borderColor:'#3b4049',color:'#f8fafc'}]} placeholder="Фамилия (необязательно)" value={extraLast} onChangeText={setExtraLast}/><TextInput style={[themedStyles.input,dark&&{backgroundColor:'#24262c',borderColor:'#3b4049',color:'#f8fafc'}]} placeholder="Имя (необязательно)" value={extraFirst} onChangeText={setExtraFirst}/><TextInput style={[themedStyles.input,dark&&{backgroundColor:'#24262c',borderColor:'#3b4049',color:'#f8fafc'}]} placeholder="Отчество (необязательно)" value={extraMiddle} onChangeText={setExtraMiddle}/><TextInput style={[themedStyles.input,dark&&{backgroundColor:'#24262c',borderColor:'#3b4049',color:'#f8fafc'}]} placeholder="Номер телефона (необязательно)" value={extraPhone} onChangeText={setExtraPhone} keyboardType="phone-pad"/><TextInput style={[themedStyles.input,dark&&{backgroundColor:'#24262c',borderColor:'#3b4049',color:'#f8fafc'}]} placeholder="Сумма занятия, ₽" value={extraAmount} onChangeText={setExtraAmount} keyboardType="decimal-pad"/><Text style={[themedStyles.fieldLabel,dark&&{color:'#cbd5e1'}]}>Инструктор, который провёл занятие</Text><View style={themedStyles.assignmentRow}>{instructors.map(i=><TouchableOpacity key={i.id} onPress={()=>setExtraInstructor(i.id)} style={[themedStyles.assignmentChip,extraInstructor===i.id&&themedStyles.assignmentChipActive]}><Text style={themedStyles.assignmentText}>{i.fullName}</Text></TouchableOpacity>)}</View><TouchableOpacity style={themedStyles.primaryButton} onPress={()=>{const amount=Number(extraAmount.replace(',','.'));const fullName=[extraLast,extraFirst,extraMiddle].map(x=>x.trim()).filter(Boolean).join(' ');const instructor=instructors.find(i=>i.id===extraInstructor);if(!Number.isFinite(amount)||amount<=0||!instructor){showAppDialog('Заполните форму','Укажите сумму и инструктора, который фактически провёл занятие. ФИО и телефон можно не заполнять.');return;}const payment:Payment={id:`${Date.now()}-${Math.random().toString(36).slice(2,7)}`,date:new Date().toISOString().slice(0,10),studentName:fullName||'Разовое дополнительное занятие',amount,note:`Разовое дополнительное занятие${extraPhone.trim()?` · Телефон: ${extraPhone.trim()}`:''}`,kind:'additional',instructorId:instructor.id,instructorName:instructor.fullName};onPaymentsChange?.([payment,...payments]);setExtraOpen(false);showAppDialog('Сохранено','Разовая запись добавлена в дополнительные поступления инструктора.');}}><Text style={themedStyles.primaryButtonText}>💾 Сохранить разовую запись</Text></TouchableOpacity><TouchableOpacity style={themedStyles.secondaryButton} onPress={()=>setExtraOpen(false)}><Text style={themedStyles.secondaryButtonText}>Отмена</Text></TouchableOpacity></View></ScrollView></KeyboardAvoidingView></View></Modal>
       <Modal visible={showForm} transparent animationType="slide" onRequestClose={() => setShowForm(false)}>
         <View style={themedStyles.modalOverlay}>
           <KeyboardAvoidingView behavior={Platform.OS==='ios'?'padding':'height'} style={themedStyles.modalKeyboard}>

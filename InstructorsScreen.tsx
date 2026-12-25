@@ -1,5 +1,6 @@
+import { showAppDialog } from './Src/Components/AppDialog';
 import React,{useState} from 'react';
-import {Alert,ScrollView,StyleSheet,Text,TextInput,TouchableOpacity,View} from 'react-native';
+import {ScrollView,StyleSheet,Text,TextInput,TouchableOpacity,View} from 'react-native';
 import {Appointment,Instructor,Student,WorkSlot} from '../types';
 type Props={instructors:Instructor[];onChange:(x:Instructor[])=>void;appointments:Appointment[];onAppointmentsChange:(x:Appointment[])=>void;students:Student[];workSlots:WorkSlot[];onWorkSlotsChange:(x:WorkSlot[])=>void};
 const uid=()=>`${Date.now()}-${Math.random().toString(36).slice(2,7)}`;
@@ -8,13 +9,13 @@ export default function InstructorsScreen(p:Props){
  const [selected,S]=useState(p.instructors[0]?.id||''),[edit,E]=useState<string|null>(null),[date,DATE]=useState(''),[time,TIME]=useState(''),[student,STUDENT]=useState('');
  const chosen=p.instructors.find(x=>x.id===selected);
  const records=p.appointments.filter(a=>a.instructorId===selected&&a.status!=='Отменено').sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
- const add=()=>{if(!name.trim()){Alert.alert('Укажите ФИО','Введите имя инструктора.');return}const x={id:uid(),fullName:name.trim(),phone:phone.trim(),car:car.trim(),plate:plate.trim(),description:desc.trim()};p.onChange([...p.instructors,x]);S(x.id);N('');P('');C('');PL('');D('')};
+ const add=()=>{if(!name.trim()){showAppDialog('Укажите ФИО','Введите имя инструктора.');return}const x={id:uid(),fullName:name.trim(),phone:phone.trim(),car:car.trim(),plate:plate.trim(),description:desc.trim()};p.onChange([...p.instructors,x]);S(x.id);N('');P('');C('');PL('');D('')};
  const begin=(a:Appointment)=>{E(a.id);DATE(a.date);TIME(a.time);STUDENT(a.studentId)};
- const save=()=>{const a=p.appointments.find(x=>x.id===edit);if(!a)return;if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!/^\d{2}:\d{2}$/.test(time)){Alert.alert('Проверьте дату и время','Формат даты ГГГГ-ММ-ДД, время ЧЧ:ММ.');return}
- const occupied=p.appointments.some(x=>x.id!==a.id&&x.instructorId===selected&&x.date===date&&x.time===time&&x.status!=='Отменено');if(occupied){Alert.alert('Время занято','У инструктора уже есть запись на это время.');return}
+ const save=()=>{const a=p.appointments.find(x=>x.id===edit);if(!a)return;if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!/^\d{2}:\d{2}$/.test(time)){showAppDialog('Проверьте дату и время','Формат даты ГГГГ-ММ-ДД, время ЧЧ:ММ.');return}
+ const occupied=p.appointments.some(x=>x.id!==a.id&&x.instructorId===selected&&x.date===date&&x.time===time&&x.status!=='Отменено');if(occupied){showAppDialog('Время занято','У инструктора уже есть запись на это время.');return}
  const st=p.students.find(x=>x.id===student);p.onAppointmentsChange(p.appointments.map(x=>x.id===a.id?{...x,date,time,studentId:st?.id||x.studentId,studentName:st?.fullName||x.studentName}:x));
  p.onWorkSlotsChange(p.workSlots.map(x=>x.instructorId===selected&&x.date===a.date&&x.time===a.time?{...x,date,time}:x));E(null)};
- const cancel=(a:Appointment)=>Alert.alert('Отменить занятие?',a.studentName,[{text:'Назад',style:'cancel'},{text:'Отменить',style:'destructive',onPress:()=>p.onAppointmentsChange(p.appointments.map(x=>x.id===a.id?{...x,status:'Отменено'}:x))}]);
+ const cancel=(a:Appointment)=>showAppDialog('Отменить занятие?',a.studentName,[{text:'Назад',style:'cancel'},{text:'Отменить',style:'destructive',onPress:()=>p.onAppointmentsChange(p.appointments.map(x=>x.id===a.id?{...x,status:'Отменено'}:x))}]);
  return <ScrollView style={s.screen} contentContainerStyle={s.content}>
  <Text style={s.title}>Инструкторы</Text><Text style={s.sub}>Карточки инструкторов и управление их записями.</Text>
  <View style={s.card}><Text style={s.heading}>Добавить инструктора</Text>

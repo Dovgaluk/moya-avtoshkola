@@ -1,5 +1,6 @@
+import { showAppDialog } from '../Components/AppDialog';
 import React, { useEffect, useState } from 'react';
-import { Alert, Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { SchoolProfile } from '../types';
 
@@ -27,7 +28,7 @@ export default function SettingsScreen({ theme, onThemeChange, accent, onAccentC
   useEffect(()=>setAccentDraft(accent),[accent]);
   const c = dark ? { bg:'#101114', card:'#1b1d22', title:'#f8fafc', text:'#cbd5e1', accent, border:'#30343b', soft:'#292027', input:'#252b35' } : { bg:'#f4f5f7', card:'#ffffff', title:'#171923', text:'#687080', accent, border:'#e5e7eb', soft:'#fff0ed', input:'#f8fafc' };
   const setField=(key:keyof SchoolProfile,value:string)=>{const next={...form,[key]:value};setForm(next);onSchoolChange(next);};
-  const pickLogo=async()=>{try{const p=await ImagePicker.requestMediaLibraryPermissionsAsync();if(!p.granted){Alert.alert('Нет доступа к фото','Разреши доступ к галерее в настройках телефона.');return;}const r=await ImagePicker.launchImageLibraryAsync({mediaTypes:['images'],allowsEditing:true,aspect:[1,1],quality:0.85});if(!r.canceled&&r.assets[0])setField('logoUri',r.assets[0].uri);}catch{Alert.alert('Ошибка','Не удалось выбрать логотип.');}};
+  const pickLogo=async()=>{try{const p=await ImagePicker.requestMediaLibraryPermissionsAsync();if(!p.granted){showAppDialog('Нет доступа к фото','Разреши доступ к галерее в настройках телефона.');return;}const r=await ImagePicker.launchImageLibraryAsync({mediaTypes:['images'],allowsEditing:true,aspect:[1,1],quality:0.85});if(!r.canceled&&r.assets[0])setField('logoUri',r.assets[0].uri);}catch{showAppDialog('Ошибка','Не удалось выбрать логотип.');}};
   return <ScrollView style={[s.screen,{backgroundColor:c.bg}]} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
     <Text style={[s.eyebrow,{color:c.accent}]}>ПЕРСОНАЛИЗАЦИЯ</Text><Text style={[s.title,{color:c.title}]}>Настройки</Text><Text style={[s.intro,{color:c.text}]}>Настрой приложение под свою работу.</Text>
     <View style={[s.card,{backgroundColor:c.card,borderColor:c.border}]}>
@@ -44,7 +45,7 @@ export default function SettingsScreen({ theme, onThemeChange, accent, onAccentC
       <Text style={[s.subheading,{color:c.title}]}>Цветовая схема</Text>
       <Text style={[s.text,{color:c.text}]}>Выбери цвет активных элементов и кнопок. Он применяется к шапке приложения, меню и настройкам.</Text>
       <View style={s.swatches}>{[{name:'Жёлтый',value:'#facc15'},{name:'Красный',value:'#ef4444'},{name:'Синий',value:'#3b82f6'},{name:'Бирюзовый',value:'#14b8a6'},{name:'Зелёный',value:'#22c55e'},{name:'Фиолетовый',value:'#a78bfa'},{name:'Оранжевый',value:'#f97316'},{name:'Розовый',value:'#ec4899'}].map(x=><TouchableOpacity key={x.value} accessibilityRole="button" accessibilityLabel={`Выбрать цвет ${x.name}`} onPress={()=>onAccentChange(x.value)} style={[s.swatch,{backgroundColor:x.value,borderColor:accent===x.value?c.title:c.border}]}>{accent===x.value&&<Text style={{color:'#111',fontWeight:'900'}}>✓</Text>}</TouchableOpacity>)}</View>
-      <View style={s.customColorRow}><Text style={[s.label,{color:c.text}]}>Свой HEX-цвет</Text><TextInput value={accentDraft} onChangeText={setAccentDraft} autoCapitalize="characters" autoCorrect={false} maxLength={7} placeholder="#RRGGBB" placeholderTextColor={c.text} style={[s.hexInput,{color:c.title,borderColor:c.border,backgroundColor:c.input}]}/><View style={[s.colorPreview,{backgroundColor:/^#[0-9a-fA-F]{6}$/.test(accentDraft)?accentDraft:accent}]}/><TouchableOpacity accessibilityRole="button" onPress={()=>{if(/^#[0-9a-fA-F]{6}$/.test(accentDraft))onAccentChange(accentDraft);else Alert.alert("Неверный цвет","Введи HEX в формате #RRGGBB.");}} style={[s.applyColor,{backgroundColor:c.accent}]}><Text style={s.applyColorText}>Применить</Text></TouchableOpacity></View>
+      <View style={s.customColorRow}><Text style={[s.label,{color:c.text}]}>Свой HEX-цвет</Text><TextInput value={accentDraft} onChangeText={setAccentDraft} autoCapitalize="characters" autoCorrect={false} maxLength={7} placeholder="#RRGGBB" placeholderTextColor={c.text} style={[s.hexInput,{color:c.title,borderColor:c.border,backgroundColor:c.input}]}/><View style={[s.colorPreview,{backgroundColor:/^#[0-9a-fA-F]{6}$/.test(accentDraft)?accentDraft:accent}]}/><TouchableOpacity accessibilityRole="button" onPress={()=>{if(/^#[0-9a-fA-F]{6}$/.test(accentDraft))onAccentChange(accentDraft);else showAppDialog("Неверный цвет","Введи HEX в формате #RRGGBB.");}} style={[s.applyColor,{backgroundColor:c.accent}]}><Text style={s.applyColorText}>Применить</Text></TouchableOpacity></View>
     </View>
     <View style={[s.card,{backgroundColor:c.card,borderColor:c.border}]}>
       <View style={s.cardHeading}><View style={[s.headingIcon,{backgroundColor:c.soft}]}><Text style={{fontSize:18}}>🏫</Text></View><Text style={[s.cardTitle,{color:c.title}]}>Данные автошколы</Text></View>

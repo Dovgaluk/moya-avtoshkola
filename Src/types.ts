@@ -11,7 +11,7 @@ export type Vehicle = { id: string; name: string; plate: string; instructorId?: 
 export type SchoolRecord = { id: string; kind: 'Документ' | 'Экзамен'; title: string; studentId?: string; date: string; status: string; note: string };
 export type ChatMessage = { id: string; chatId: string; sender: string; text: string; date: string; imageUri?: string };
 export type ActivityLogEntry = { id: string; date: string; area: string; action: string; actor: string };
-export type WorkSlot = { id: string; instructorId: string; date: string; time: string };
+export type WorkSlot = { id: string; instructorId: string; date: string; time: string; reserved?: boolean };
 export type Appointment = {
   id: string; date: string; time: string; duration: number; studentId: string;
   studentName: string; status: 'Запланировано' | 'Проведено' | 'Прогул' | 'Отменено'; note: string;
@@ -26,6 +26,6 @@ export type SchoolProfile = {
 };
 export type AppData = {
   students: Student[]; expenses: Expense[]; payments: Payment[]; appointments: Appointment[];
-  instructors?: Instructor[]; workSlots?: WorkSlot[]; methodists?: Methodist[];
+  instructors?: Instructor[]; workSlots?: WorkSlot[]; publishedWorkSlots?: WorkSlot[]; scheduleMode?: 'editing'|'published'; methodists?: Methodist[];
   vehicles?: Vehicle[]; records?: SchoolRecord[]; messages?: ChatMessage[]; activityLog?: ActivityLogEntry[]; dailyCash?: DailyCash[]; school?: SchoolProfile; legacyImport150Done?: boolean;
 };

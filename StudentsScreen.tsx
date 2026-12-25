@@ -345,7 +345,7 @@ export default function StudentsScreen({ students, onStudentsChange, instructors
           const remaining = Math.max(0, student.packageLessons - usedLessons);
           const debt = Math.max(0, student.price - student.paid);
           return (
-            <View key={student.id} style={[themedStyles.card,dark&&{backgroundColor:'#1b1d22',borderWidth:1,borderColor:'#30343b'}]}>
+            <View key={student.id} style={[themedStyles.card,dark&&{backgroundColor:'#1b1d22',}]}>
               <TouchableOpacity onPress={()=>setDetailStudent(student)} style={themedStyles.studentCardHead}>{student.photoUri?<Image source={{uri:student.photoUri}} style={themedStyles.studentAvatar}/>:<View style={themedStyles.studentAvatarEmpty}><Text style={{fontSize:24}}>👤</Text></View>}<View style={{flex:1}}><Text style={[themedStyles.name,dark&&{color:'#f8fafc'}]}>{student.fullName}</Text><Text style={themedStyles.openCard}>Открыть карточку ученика ›</Text></View></TouchableOpacity>
               <TouchableOpacity disabled={!student.phone} onPress={() => Linking.openURL(`tel:${phoneForDial(student.phone)}`)}><Text style={themedStyles.phone}>{phoneForDisplay(student.phone)}</Text></TouchableOpacity>
               <Text style={[themedStyles.muted,dark&&{color:'#a1a1aa'}]}>Категория: {student.category || '—'}</Text>
@@ -377,7 +377,7 @@ export default function StudentsScreen({ students, onStudentsChange, instructors
         <View style={themedStyles.modalOverlay}>
           <KeyboardAvoidingView behavior={Platform.OS==='ios'?'padding':'height'} style={themedStyles.modalKeyboard}>
             <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={themedStyles.modalScroll}>
-          <View style={[themedStyles.formCard,dark&&{backgroundColor:'#1b1d22',borderWidth:1,borderColor:'#30343b'}]}>
+          <View style={[themedStyles.formCard,dark&&{backgroundColor:'#1b1d22',}]}>
             <Text style={[themedStyles.formTitle,dark&&{color:'#f8fafc'}]}>{editingId ? 'Редактировать ученика' : 'Новый ученик'}</Text>
             <TouchableOpacity onPress={pickPhoto} style={themedStyles.photoPick}>{photoUri?<Image source={{uri:photoUri}} style={themedStyles.studentAvatar}/>:<View style={themedStyles.studentAvatarEmpty}><Text style={{fontSize:24}}>＋</Text><Text style={themedStyles.openCard}>Добавить фото</Text></View>}</TouchableOpacity>
             <Text style={[themedStyles.fieldLabel,dark&&{color:'#cbd5e1'}]}>ФИО ученика *</Text>
@@ -454,7 +454,7 @@ const styles = StyleSheet.create({
   secondaryButtonText: { color: '#e5e7eb', fontWeight: '700' },
   list: { paddingBottom: 24 },
   studentCardHead:{flexDirection:'row',alignItems:'center',gap:12},studentAvatar:{width:58,height:58,borderRadius:14},studentAvatarEmpty:{width:58,height:58,borderRadius:14,backgroundColor:'#303640',alignItems:'center',justifyContent:'center'},openCard:{fontSize:11,color:'#facc15',fontWeight:'700',marginTop:4},photoPick:{alignSelf:'flex-start'},detailScroll:{flexGrow:1,justifyContent:'center'},detailHead:{flexDirection:'row',alignItems:'center',gap:12},detailPhoto:{width:82,height:82,borderRadius:18},detailPhotoEmpty:{width:82,height:82,borderRadius:18,backgroundColor:'#303640',alignItems:'center',justifyContent:'center'},sectionTitle:{fontSize:16,fontWeight:'900',color:'#facc15',marginTop:15,marginBottom:6},historyRow:{paddingVertical:8,borderTopWidth:1,borderTopColor:'#343943'},historyMain:{color:'#e5e7eb',fontWeight:'800'},
-  formCard: { backgroundColor: '#1b2028', borderColor: '#facc15', borderWidth: 1, borderRadius: 20, padding: 16, marginBottom: 14, gap: 9 },
+  formCard: { backgroundColor: '#1b2028', borderRadius: 20, padding: 16, marginBottom: 14, gap: 9 },
   formTitle: { fontSize: 20, fontWeight: '900', color: '#f8fafc' },
   fieldLabel: { color: '#cbd5e1', fontWeight: '800', marginTop: 5, marginBottom: -2 },
   phone: { color: '#facc15', fontWeight: '800', marginTop: 6 },
@@ -462,7 +462,7 @@ const styles = StyleSheet.create({
   twoColumns: { flexDirection: 'row', gap: 8 },
   half: { flex: 1, minWidth: 0 },
   comment: { minHeight: 65, textAlignVertical: 'top' },
-  card: { backgroundColor: '#1b2028', borderWidth: 1, borderColor: '#343b46', padding: 17, borderRadius: 19, marginBottom: 12 },
+  card: { backgroundColor: '#1b2028', padding: 17, borderRadius: 19, marginBottom: 12 },
   name: { fontSize: 18, fontWeight: '900', color: '#f8fafc' },
   muted: { color: '#aab4c2', marginTop: 6 },
   remaining: { color: '#facc15', fontWeight: '900', marginTop: 10 },

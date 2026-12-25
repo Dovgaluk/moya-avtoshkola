@@ -18,7 +18,7 @@ export default function AppDialogHost({theme='dark'}:{theme?:'dark'|'light'}){
  const choose=(button:DialogButton)=>{const callback=button.onPress;close();callback?.();};
  return <Modal visible={!!dialog} transparent animationType="fade" onRequestClose={close}>
   <View style={s.overlay}>
-   <View style={[s.card,{backgroundColor:dark?'#1b1d22':'#ffffff',borderColor:dark?'#facc15':'#d7a900'}]}>
+   <View style={[s.card,{backgroundColor:dark?'#1b1d22':'#ffffff'}]}>
     <View style={s.accentLine}/>
     <Text style={[s.title,{color:dark?'#f8fafc':'#172033'}]}>{dialog?.title||''}</Text>
     {!!dialog?.message&&<ScrollView style={s.messageScroll}><Text style={[s.message,{color:dark?'#cbd5e1':'#475569'}]}>{dialog.message}</Text></ScrollView>}
@@ -31,7 +31,7 @@ export default function AppDialogHost({theme='dark'}:{theme?:'dark'|'light'}){
 }
 const s=StyleSheet.create({
  overlay:{flex:1,backgroundColor:'rgba(0,0,0,0.72)',justifyContent:'center',alignItems:'center',padding:18},
- card:{width:'100%',maxWidth:430,borderWidth:1.5,borderRadius:18,padding:18,elevation:14,shadowColor:'#000',shadowOpacity:0.35,shadowRadius:12,shadowOffset:{width:0,height:5}},
+ card:{width:'100%',maxWidth:430,borderRadius:18,padding:18,elevation:14,shadowColor:'#000',shadowOpacity:0.35,shadowRadius:12,shadowOffset:{width:0,height:5}},
  accentLine:{height:4,width:48,borderRadius:4,backgroundColor:'#facc15',marginBottom:14},
  title:{fontSize:18,fontWeight:'900',lineHeight:24},
  messageScroll:{maxHeight:360,marginTop:9},message:{fontSize:14,lineHeight:21},

@@ -54,7 +54,11 @@ function recolor(value: any, theme: ThemeMode, accent: string, key=''): any {
      out.flexShrink = 1;
      out.minWidth = 0;
    }
-   if (typeof key === 'string' && /(card|button|chip|hero|modal|tile|item|row|total|stat|person|option|add|save|primary|secondary)/i.test(key)) {
+   // Raised surfaces must never be applied to text styles (e.g. buttonText,
+   // cardTitle, rowLabel). React Native renders border/elevation on Text too,
+   // which caused visible square frames around individual captions and labels.
+   const isTextStyle = typeof key === 'string' && /(text|label|title|caption|hint|desc|name|value|subtitle|section|eyebrow|muted|small|large|heading|message|note|placeholder)/i.test(key);
+   if (!isTextStyle && typeof key === 'string' && /(card|button|chip|hero|modal|tile|item|row|total|stat|person|option|add|save|primary|secondary)/i.test(key)) {
      out.elevation = Math.max(Number(out.elevation)||0, theme==='dark' ? 5 : 3);
      out.shadowColor = '#000000';
      out.shadowOpacity = theme==='dark' ? 0.28 : 0.14;

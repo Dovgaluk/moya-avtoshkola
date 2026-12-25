@@ -31,7 +31,7 @@ export default function AppDialogHost({theme='dark'}:{theme?:'dark'|'light'}){
 }
 const s=StyleSheet.create({
  overlay:{flex:1,backgroundColor:'rgba(0,0,0,0.72)',justifyContent:'center',alignItems:'center',padding:18},
- card:{width:'100%',maxWidth:430,borderRadius:18,padding:18,elevation:14,shadowColor:'#000',shadowOpacity:0.35,shadowRadius:12,shadowOffset:{width:0,height:5}},
+ card:{width:'100%',maxWidth:430,borderRadius:18,padding:18,},
  accentLine:{height:4,width:48,borderRadius:4,backgroundColor:'#facc15',marginBottom:14},
  title:{fontSize:18,fontWeight:'900',lineHeight:24},
  messageScroll:{maxHeight:360,marginTop:9},message:{fontSize:14,lineHeight:21},

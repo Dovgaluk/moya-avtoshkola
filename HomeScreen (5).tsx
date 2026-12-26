@@ -1,49 +1,49 @@
-import React from 'react';
-import { View, Text, StyleSheet, ScrollView } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { useThemedStyles } from '../ThemeContext';
+import { ScrollView, View, Text, StyleSheet, TouchableOpacity, Modal } from 'react-native';
 import Stat from '../Components/Stat';
 import { AppData } from '../types';
 
-export default function HomeScreen({ data }: { data: AppData }) {
-  const active = data.students.filter(student => !student.archived);
-  const income = data.payments.reduce((total, payment) => total + payment.amount, 0);
-  const costs = data.expenses.reduce((total, expense) => total + expense.amount, 0);
-  const debt = (student: typeof active[number]) => Math.max(0, Number(student.price || 0) - Number(student.paid || 0));
-  const totals = (data.instructors || []).map(instructor => ({
-    id: instructor.id, name: instructor.fullName,
-    amount: active.filter(student => student.instructorId === instructor.id).reduce((sum, student) => sum + debt(student), 0)
-  }));
-  const unassigned = active.filter(student => !student.instructorId || !(data.instructors || []).some(i => i.id === student.instructorId))
-    .reduce((sum, student) => sum + debt(student), 0);
-  const totalDebt = active.reduce((sum, student) => sum + debt(student), 0);
-  const money = (n:number) => `${n.toLocaleString('ru-RU')} ₽`;
-  return <ScrollView style={styles.screen} contentContainerStyle={styles.wrap}>
-    <Text style={styles.title}>Моя автошкола</Text>
-    <Text style={styles.sub}>Главная панель</Text>
-    <View style={styles.grid}>
-      <Stat label="Активные ученики" value={active.length} />
-      <Stat label="Получено оплат" value={money(income)} />
-      <Stat label="Расходы" value={money(costs)} />
-      <Stat label="Остаток" value={money(income-costs)} />
-    </View>
-    <View style={styles.debtCard}>
-      <Text style={styles.debtTitle}>Общая задолженность</Text>
-      <Text style={styles.debtTotal}>{money(totalDebt)}</Text>
-      <Text style={styles.debtHint}>По активным ученикам</Text>
-      {totals.map(item => <View key={item.id} style={styles.debtRow}>
-        <Text style={styles.instructor}>{item.name}</Text><Text style={styles.amount}>{money(item.amount)}</Text>
-      </View>)}
-      {unassigned > 0 && <View style={styles.debtRow}><Text style={styles.instructor}>Не назначен инструктор</Text><Text style={styles.amount}>{money(unassigned)}</Text></View>}
-      {totals.length===0 && unassigned===0 && <Text style={styles.debtHint}>Пока нет задолженности.</Text>}
-    </View>
-    <Text style={styles.note}>Данные сохраняются на этом устройстве.</Text>
-  </ScrollView>;
+type Props={data:AppData;theme?:'dark'|'light';onNavigate?:(tab:string)=>void;filter?:string;onFilterChange?:(value:string)=>void;onOpenStudent?:(id:string)=>void};
+export default function HomeScreen({data,theme='dark',onNavigate,filter='all',onFilterChange,onOpenStudent}:Props){
+ const themedStyles=useThemedStyles(styles); const dark=theme==='dark';
+ const [filterOpen,setFilterOpen]=useState(false);
+ const [debtListOpen,setDebtListOpen]=useState(false);
+ const today=new Date().toISOString().slice(0,10);
+ const selectedInstructor=filter.startsWith('i:')?filter.slice(2):'';
+ const selectedMethodist=filter.startsWith('m:')?filter.slice(2):'';
+ const scopedStudents=useMemo(()=>data.students.filter(st=>!st.archived&&!st.deletedAt&&(!selectedInstructor||st.instructorId===selectedInstructor)&&(!selectedMethodist||st.methodistId===selectedMethodist)),[data.students,selectedInstructor,selectedMethodist]);
+ const studentIds=new Set(scopedStudents.map(x=>x.id));
+ const scopedAppointments=(data.appointments||[]).filter(a=>selectedInstructor?a.instructorId===selectedInstructor:selectedMethodist?studentIds.has(a.studentId):true);
+ const scopedPayments=data.payments.filter(p=>selectedInstructor?(p.instructorId===selectedInstructor||(!p.instructorId&&scopedStudents.some(st=>st.id===p.studentId))):selectedMethodist?studentIds.has(p.studentId||''):true);
+ const scopedExpenses=data.expenses.filter(e=>!selectedInstructor||e.instructorId===selectedInstructor);
+ const scopedVehicles=(data.vehicles||[]).filter(v=>!selectedInstructor||v.instructorId===selectedInstructor);
+ const income=scopedPayments.reduce((t,p)=>t+p.amount,0),costs=scopedExpenses.reduce((t,e)=>t+e.amount,0);
+ const debtStudents=scopedStudents.filter(st=>Math.max(0,Number(st.price||0)-Number(st.paid||0))>0);
+ const totalDebt=debtStudents.reduce((sum,st)=>sum+Math.max(0,Number(st.price||0)-Number(st.paid||0)),0);
+ const todayLessons=scopedAppointments.filter(a=>a.date===today&&a.status!=='Отменено');
+ const money=(v:number)=>`${v.toLocaleString('ru-RU')} ₽`;
+ const date=new Date().toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'});
+ const c=dark?{bg:'#101114',card:'#1b1d22',border:'#30343b',title:'#f8fafc',muted:'#9ca3af',accent:'#ef4444',yellow:'#facc15',soft:'#292027'}:{bg:'#f4f5f7',card:'#fff',border:'#e5e7eb',title:'#171923',muted:'#687080',accent:'#dc2626',yellow:'#b45309',soft:'#fff0ed'};
+ const filterLabel=selectedInstructor?`Инструктор: ${data.instructors?.find(x=>x.id===selectedInstructor)?.fullName||'—'}`:selectedMethodist?`Методист: ${data.methodists?.find(x=>x.id===selectedMethodist)?.fullName||'—'}`:'Вся школа';
+ const quick:[string,string,string][]=[['Ученики','students','👥'],['Касса','cash','₽'],['Расходы','expenses','↘'],['Отчёты','reports','▤'],['Инструкторы','instructors','🚘'],['Методисты','methodists','◉'],['Автомобили','vehicles','🚗'],['Календарь','calendar','▦']];
+ const upcoming=scopedAppointments.filter(a=>a.status==='Запланировано'&&a.date>=today).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time)).slice(0,4);
+ const latest=scopedPayments.slice().sort((a,b)=>b.date.localeCompare(a.date)).slice(0,3);
+ const open=(tab:string)=>onNavigate?.(tab);
+ return <ScrollView style={[themedStyles.screen,{backgroundColor:c.bg}]} contentContainerStyle={themedStyles.wrap} showsVerticalScrollIndicator={false}>
+  <View style={themedStyles.greeting}><View style={{flex:1}}><Text style={[themedStyles.eyebrow,{color:c.muted}]}>РАБОЧАЯ ПАНЕЛЬ</Text><Text style={[themedStyles.title,{color:c.title}]}>Добро пожаловать!</Text><Text style={[themedStyles.sub,{color:c.muted}]}>{date}</Text></View><View style={[themedStyles.avatar,{backgroundColor:c.soft,borderColor:c.border}]}><Text style={{fontSize:24}}>🚘</Text></View></View>
+  <TouchableOpacity onPress={()=>setFilterOpen(true)} style={[themedStyles.filterButton,{backgroundColor:c.card,borderColor:c.border}]}><Text style={{color:c.yellow,fontWeight:'900'}}>⌕  {filterLabel}</Text><Text style={{color:c.muted}}>Изменить ▾</Text></TouchableOpacity>
+  <View style={[themedStyles.hero,{backgroundColor:dark?'#282025':'#991b1b'}]}><View style={themedStyles.heroTop}><Text style={themedStyles.heroEyebrow}>ФИНАНСОВЫЙ РЕЗУЛЬТАТ</Text><View style={themedStyles.live}><View style={themedStyles.liveDot}/><Text style={themedStyles.liveText}>СВОДКА</Text></View></View><Text style={themedStyles.heroValue}>{money(income-costs)}</Text><Text style={themedStyles.heroHint}>Поступления минус расходы по выбранному фильтру</Text><View style={themedStyles.heroLine}/><View style={themedStyles.heroStats}><View><Text style={themedStyles.heroSmall}>Поступления</Text><Text style={themedStyles.heroPositive}>+{money(income)}</Text></View><View><Text style={themedStyles.heroSmall}>Расходы</Text><Text style={themedStyles.heroNegative}>−{money(costs)}</Text></View></View><View style={[themedStyles.heroAccent,{backgroundColor:c.accent}]}/></View>
+  <View style={themedStyles.sectionHead}><Text style={[themedStyles.sectionTitle,{color:c.title}]}>Показатели автошколы</Text><Text style={[themedStyles.sectionCaption,{color:c.muted}]}>{filterLabel}</Text></View>
+  <View style={themedStyles.grid}><TouchableOpacity onPress={()=>open('students')}><Stat dark={dark} label="Активные ученики" value={scopedStudents.length}/></TouchableOpacity><TouchableOpacity onPress={()=>open('instructors')}><Stat dark={dark} label="Инструкторы" value={selectedInstructor?1:(data.instructors||[]).length}/></TouchableOpacity><TouchableOpacity onPress={()=>open('vehicles')}><Stat dark={dark} label="Автомобили" value={scopedVehicles.length}/></TouchableOpacity><TouchableOpacity onPress={()=>open('methodists')}><Stat dark={dark} label="Методисты" value={selectedMethodist?1:(data.methodists||[]).length}/></TouchableOpacity></View>
+  <TouchableOpacity onPress={()=>setDebtListOpen(true)} style={[themedStyles.debtCard,{backgroundColor:c.card,borderColor:c.border}]}><View style={themedStyles.debtIcon}><Text style={{fontSize:18}}>₽</Text></View><View style={{flex:1}}><Text style={[themedStyles.debtTitle,{color:c.title}]}>Задолженность учеников</Text><Text style={[themedStyles.debtHint,{color:c.muted}]}>Только ученики с долгом · {debtStudents.length}</Text></View><Text style={[themedStyles.debtTotal,{color:c.yellow}]}>{money(totalDebt)}</Text></TouchableOpacity>
+  <View style={[themedStyles.quickCard,{backgroundColor:c.card,borderColor:c.border}]}><Text style={[themedStyles.sectionTitle,{color:c.title,marginBottom:10}]}>Быстрые переходы</Text><View style={themedStyles.quickGrid}>{quick.map(([label,id,glyph])=><TouchableOpacity key={id} onPress={()=>open(id)} style={[themedStyles.quickItem,{backgroundColor:c.soft,borderColor:c.border}]}><Text style={{fontSize:20,color:c.yellow}}>{glyph}</Text><Text style={{fontSize:11,fontWeight:'800',color:c.title,marginTop:5}}>{label}</Text></TouchableOpacity>)}</View></View>
+  <View style={[themedStyles.quickCard,{backgroundColor:c.card,borderColor:c.border}]}><View style={themedStyles.sectionHead}><Text style={[themedStyles.sectionTitle,{color:c.title}]}>Занятия сегодня</Text><TouchableOpacity onPress={()=>open('calendar')}><Text style={{color:c.yellow,fontWeight:'800'}}>Календарь ›</Text></TouchableOpacity></View><Text style={{color:c.muted,fontSize:12}}>{todayLessons.length} записей на сегодня</Text></View>
+  <View style={[themedStyles.quickCard,{backgroundColor:c.card,borderColor:c.border}]}><Text style={[themedStyles.sectionTitle,{color:c.title,marginBottom:8}]}>Ближайшие занятия</Text>{upcoming.map(a=><View key={a.id} style={themedStyles.line}><Text style={{color:c.title,fontWeight:'800',flex:1}}>{a.studentName}</Text><Text style={{color:c.muted,fontSize:11}}>{a.date.split('-').reverse().join('.')} · {a.time}</Text></View>)}{upcoming.length===0&&<Text style={{color:c.muted}}>Запланированных занятий нет.</Text>}</View>
+  <View style={[themedStyles.quickCard,{backgroundColor:c.card,borderColor:c.border}]}><Text style={[themedStyles.sectionTitle,{color:c.title,marginBottom:8}]}>Последние поступления</Text>{latest.map(p=><View key={p.id} style={themedStyles.line}><Text style={{color:c.title,fontWeight:'700',flex:1}}>{p.studentName}{p.kind==='additional'?' · доп.':''}</Text><Text style={{color:'#22c55e',fontWeight:'900'}}>+{money(p.amount)}</Text></View>)}{latest.length===0&&<Text style={{color:c.muted}}>Поступлений пока нет.</Text>}</View>
+  <View style={[themedStyles.noteBox,{backgroundColor:c.card,borderColor:c.border}]}><Text style={{fontSize:16,marginRight:9}}>☁️</Text><Text style={[themedStyles.note,{color:c.muted}]}>Данные пока хранятся на этом устройстве. Облачная синхронизация будет подключена отдельным этапом.</Text></View>
+  <Modal visible={debtListOpen} transparent animationType="fade" onRequestClose={()=>setDebtListOpen(false)}><View style={themedStyles.modalOverlay}><View style={[themedStyles.filterModal,{backgroundColor:c.card,borderColor:c.border,maxHeight:'82%'}]}><View style={themedStyles.modalHead}><Text style={{fontSize:18,fontWeight:'900',color:c.title}}>Ученики с задолженностью</Text><TouchableOpacity onPress={()=>setDebtListOpen(false)}><Text style={{fontSize:22,color:c.muted}}>✕</Text></TouchableOpacity></View><ScrollView>{debtStudents.map(st=><TouchableOpacity key={st.id} onPress={()=>{setDebtListOpen(false);onOpenStudent?.(st.id);}} style={themedStyles.filterOption}><Text style={{color:c.title,fontWeight:'800'}}>{st.fullName}</Text><Text style={{color:'#ef4444',fontWeight:'900',marginTop:3}}>{Math.max(0,Number(st.price||0)-Number(st.paid||0)).toLocaleString('ru-RU')} ₽</Text></TouchableOpacity>)}{debtStudents.length===0&&<Text style={{color:c.muted,paddingVertical:14}}>Задолженности нет.</Text>}</ScrollView></View></View></Modal>
+  <Modal visible={filterOpen} transparent animationType="fade" onRequestClose={()=>setFilterOpen(false)}><View style={themedStyles.modalOverlay}><View style={[themedStyles.filterModal,{backgroundColor:c.card,borderColor:c.border}]}><View style={themedStyles.modalHead}><Text style={{fontSize:18,fontWeight:'900',color:c.title}}>Фильтр данных</Text><TouchableOpacity onPress={()=>setFilterOpen(false)}><Text style={{fontSize:22,color:c.muted}}>✕</Text></TouchableOpacity></View><TouchableOpacity onPress={()=>{onFilterChange?.('all');setFilterOpen(false)}} style={themedStyles.filterOption}><Text style={{color:c.title,fontWeight:'800'}}>Вся школа</Text></TouchableOpacity><Text style={{color:c.yellow,fontWeight:'900',marginTop:12}}>Инструкторы</Text>{(data.instructors||[]).map(i=><TouchableOpacity key={i.id} onPress={()=>{onFilterChange?.(`i:${i.id}`);setFilterOpen(false)}} style={themedStyles.filterOption}><Text style={{color:c.title}}>{i.fullName}</Text></TouchableOpacity>)}<Text style={{color:c.yellow,fontWeight:'900',marginTop:12}}>Методисты</Text>{(data.methodists||[]).map(m=><TouchableOpacity key={m.id} onPress={()=>{onFilterChange?.(`m:${m.id}`);setFilterOpen(false)}} style={themedStyles.filterOption}><Text style={{color:c.title}}>{m.fullName}</Text></TouchableOpacity>)}</View></View></Modal>
+ </ScrollView>;
 }
-const styles=StyleSheet.create({
- screen:{flex:1,backgroundColor:'#f1f5f9'},wrap:{padding:18,gap:12,paddingBottom:28},
- title:{fontSize:28,fontWeight:'800',color:'#172554'},sub:{color:'#64748b',marginBottom:8},
- grid:{flexDirection:'row',flexWrap:'wrap',gap:10},
- debtCard:{backgroundColor:'#fff',padding:16,borderRadius:14,marginTop:4},
- debtTitle:{fontSize:17,fontWeight:'800',color:'#172554'},debtTotal:{fontSize:27,fontWeight:'900',color:'#0f766e',marginTop:7},
- debtHint:{color:'#64748b',fontSize:12,marginTop:3},debtRow:{flexDirection:'row',justifyContent:'space-between',gap:10,borderTopWidth:1,borderTopColor:'#e2e8f0',paddingTop:11,marginTop:11},
- instructor:{flex:1,color:'#334155',fontWeight:'600'},amount:{color:'#0f172a',fontWeight:'800'},note:{marginTop:8,color:'#64748b',lineHeight:20}
-});
+const styles=StyleSheet.create({screen:{flex:1},wrap:{padding:18,paddingBottom:30},greeting:{flexDirection:'row',alignItems:'center',marginBottom:12},eyebrow:{fontSize:10,fontWeight:'900',letterSpacing:1.6},title:{fontSize:25,fontWeight:'900',letterSpacing:-.6,marginTop:5},sub:{fontSize:13,marginTop:4,textTransform:'capitalize'},avatar:{width:49,height:49,borderRadius:17,borderWidth:1,alignItems:'center',justifyContent:'center'},filterButton:{borderRadius:13,padding:12,marginBottom:15,flexDirection:'row',justifyContent:'space-between',alignItems:'center'},hero:{borderRadius:22,padding:19,marginBottom:23,overflow:'hidden'},heroTop:{flexDirection:'row',alignItems:'center',justifyContent:'space-between'},heroEyebrow:{color:'#d1d5db',fontSize:10,fontWeight:'900',letterSpacing:1.3},live:{flexDirection:'row',alignItems:'center',gap:6,backgroundColor:'rgba(255,255,255,.1)',paddingHorizontal:9,paddingVertical:5,borderRadius:20},liveDot:{width:6,height:6,borderRadius:3,backgroundColor:'#facc15'},liveText:{color:'#f9fafb',fontSize:9,fontWeight:'900'},heroValue:{fontSize:32,fontWeight:'900',color:'#fff',marginTop:15,letterSpacing:-.8},heroHint:{fontSize:11,color:'#cbd5e1',marginTop:3},heroLine:{height:1,backgroundColor:'rgba(255,255,255,.16)',marginVertical:16},heroStats:{flexDirection:'row',gap:35},heroSmall:{fontSize:10,color:'#cbd5e1',marginBottom:5},heroPositive:{fontSize:14,fontWeight:'900',color:'#86efac'},heroNegative:{fontSize:14,fontWeight:'900',color:'#fca5a5'},heroAccent:{position:'absolute',right:-35,bottom:-62,width:150,height:150,borderRadius:75,opacity:.12},sectionHead:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:11},sectionTitle:{fontSize:17,fontWeight:'900'},sectionCaption:{fontSize:11,fontWeight:'700'},grid:{flexDirection:'row',flexWrap:'wrap',gap:10},debtCard:{padding:14,borderRadius:17,marginTop:17,flexDirection:'row',alignItems:'center',gap:11},debtIcon:{width:38,height:38,borderRadius:13,backgroundColor:'rgba(250,204,21,.12)',alignItems:'center',justifyContent:'center'},debtTitle:{fontSize:13,fontWeight:'900'},debtHint:{fontSize:10,marginTop:3},debtTotal:{fontSize:15,fontWeight:'900'},noteBox:{flexDirection:'row',alignItems:'center',padding:13,borderRadius:14,marginTop:12},note:{fontSize:11,lineHeight:17,flex:1},quickCard:{padding:14,borderRadius:17,marginTop:13},quickGrid:{flexDirection:'row',flexWrap:'wrap',gap:8},quickItem:{width:'23%',minWidth:65,borderRadius:12,padding:9,alignItems:'center'},line:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingVertical:9,borderTopWidth:1,borderTopColor:'rgba(148,163,184,.18)'},modalOverlay:{flex:1,backgroundColor:'rgba(0,0,0,.65)',justifyContent:'center',padding:18},filterModal:{borderRadius:18,padding:16,maxHeight:'85%'},modalHead:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginBottom:10},filterOption:{paddingVertical:11,borderBottomWidth:1,borderBottomColor:'rgba(148,163,184,.18)'}});

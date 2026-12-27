@@ -1,32 +1,12 @@
 {
   "expo": {
     "name": "Моя автошкола",
-    "slug": "moya-avtoshkola",
-    "version": "1.4.42",
+    "slug": "moya-avtoshkola-new",
+    "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
-    "android": {
-      "package": "ru.moyaavtoshkola.app",
-      "versionCode": 1343,
-      "edgeToEdgeEnabled": false,
-      "softwareKeyboardLayoutMode": "pan",
-      "adaptiveIcon": {
-        "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#081426"
-      }
-    },
-    "plugins": [
-      [
-        "expo-image-picker",
-        {
-          "photosPermission": "Разрешите доступ к фотографиям, чтобы добавить снимки инструкторов, методистов и автомобилей."
-        }
-      ]
-    ],
-    "androidNavigationBar": {
-      "backgroundColor": "#081426",
-      "barStyle": "light-content"
-    },
-    "icon": "./assets/icon.png"
+    "splash": {"backgroundColor": "#090D13"},
+    "android": {"package": "ru.moyaavtoshkola.app", "adaptiveIcon": {"backgroundColor": "#090D13"}},
+    "ios": {"bundleIdentifier": "ru.moyaavtoshkola.app"}
   }
 }

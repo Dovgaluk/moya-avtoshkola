@@ -8,13 +8,16 @@ export const ThemeProvider = ThemeContext.Provider;
 export const useAppTheme = () => useContext(ThemeContext);
 
 const DARK: Record<string,string> = {
- '#ffffff':'#1b1d22','#fff':'#1b1d22','#f8fafc':'#f8fafc','#f9fafb':'#1b2028',
- '#f4f5f7':'#101216','#f1f5f9':'#252b35','#e5e7eb':'#343943','#e2e8f0':'#343943',
- '#fee2e2':'#302a18','#fff1f2':'#302a18','#fff0ed':'#302a18','#ecfdf5':'#183326',
- '#f0fdf4':'#183326','#fef3c7':'#3a3218','#0f172a':'#f8fafc',
- '#1f2937':'#f8fafc','#171923':'#f8fafc','#334155':'#cbd5e1','#475569':'#a1a1aa',
- '#64748b':'#94a3b8','#687080':'#a1a1aa','#94a3b8':'#a1a1aa','#aab4c2':'#cbd5e1',
- '#dc2626':'#dc2626'
+ '#ffffff':'#14243b','#fff':'#14243b','#f8fafc':'#f4f7fc','#f9fafb':'#14243b',
+ '#f4f5f7':'#081426','#f1f5f9':'#1b2d47','#e5e7eb':'#344760','#e2e8f0':'#344760',
+ '#fee2e2':'#332b32','#fff1f2':'#332b32','#fff0ed':'#332b32','#ecfdf5':'#153b35',
+ '#f0fdf4':'#153b35','#fef3c7':'#3b3419','#0f172a':'#f4f7fc',
+ '#1f2937':'#f4f7fc','#171923':'#f4f7fc','#334155':'#cbd7e8','#475569':'#a9b8cc',
+ '#64748b':'#93a7c2','#687080':'#a9b8cc','#94a3b8':'#a9b8cc','#aab4c2':'#cbd7e8',
+ '#dc2626':'#dc2626','#101216':'#081426','#101114':'#081426','#1b1d22':'#14243b',
+ '#1b2028':'#14243b','#24262c':'#1b2d47','#252b35':'#1b2d47','#292f39':'#243a58',
+ '#30343b':'#344760','#303640':'#243a58','#343943':'#344760','#343b46':'#344760',
+ '#3b4049':'#405572','#424b59':'#405572','#46505e':'#405572'
 };
 const LIGHT: Record<string,string> = {
  '#101114':'#f4f5f7','#101216':'#f4f5f7','#1b1d22':'#ffffff','#1b2028':'#ffffff',
@@ -49,9 +52,6 @@ function recolor(value: any, theme: ThemeMode, accent: string, key=''): any {
  if (value && typeof value === 'object') {
    const out: any = {};
    Object.keys(value).forEach(k=>{out[k]=recolor(value[k],theme,accent,k)});
-   // Do not infer borders, shadows or elevation from style-key names.
-   // Only explicit StyleSheet properties define a surface; name-based rules
-   // accidentally decorated text styles such as `total` and `person`.
    return out;
  }
  return value;

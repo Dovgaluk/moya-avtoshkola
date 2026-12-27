@@ -2,17 +2,17 @@
   "expo": {
     "name": "Моя автошкола",
     "slug": "moya-avtoshkola",
-    "version": "1.3.43",
+    "version": "1.4.42",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "android": {
       "package": "ru.moyaavtoshkola.app",
-      "versionCode": 44,
+      "versionCode": 1343,
       "edgeToEdgeEnabled": false,
       "softwareKeyboardLayoutMode": "pan",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#101216"
+        "backgroundColor": "#081426"
       }
     },
     "plugins": [
@@ -24,7 +24,7 @@
       ]
     ],
     "androidNavigationBar": {
-      "backgroundColor": "#101216",
+      "backgroundColor": "#081426",
       "barStyle": "light-content"
     },
     "icon": "./assets/icon.png"

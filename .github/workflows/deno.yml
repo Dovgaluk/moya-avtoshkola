@@ -1,42 +1,32 @@
-# This workflow uses actions that are not certified by GitHub.
-# They are provided by a third-party and are governed by
-# separate terms of service, privacy policy, and support
-# documentation.
-
-# This workflow will install Deno then run `deno lint` and `deno test`.
-# For more information see: https://github.com/denoland/setup-deno
-
-name: Deno
+name: Сборка APK для Android
 
 on:
+  workflow_dispatch:
   push:
-    branches: ["main"]
-  pull_request:
-    branches: ["main"]
-
-permissions:
-  contents: read
+    branches:
+ - main
 
 jobs:
-  test:
-    runs-on: ubuntu-latest
+  сборка:
+    запуск: ubuntu-последняя версия
+    шаги:
+ - название: Получить исходный код
+        использует: действия / оформить заказ@v4
 
-    steps:
-      - name: Setup repo
-        uses: actions/checkout@v4
+ - имя: Настройка Node.js 
+        использование: действия/настройка-node@v4
+        с:
+          версия узла: 20
 
-      - name: Setup Deno
-        # uses: denoland/setup-deno@v1
-        uses: denoland/setup-deno@61fe2df320078202e33d7d5ad347e7dcfa0e8f31  # v1.1.2
-        with:
-          deno-version: v1.x
+ - имя: Установить зависимости
+        выполнить: установка npm
 
-      # Uncomment this step to verify the use of 'deno fmt' on each commit.
-      # - name: Verify formatting
-      #   run: deno fmt --check
+ - название: Проект Link Expo
+        выполнить: npx eas-cli@ последняя инициализация --принудительная -- неинтерактивная
+        env:
+          EXPO_TOKEN: ${{ секреты.EXPO_TOKEN }}
 
-      - name: Run linter
-        run: deno lint
-
-      - name: Run tests
-        run: deno test -A
+ - name: Build Android APK
+        run: npx eas-cli@latest build --platform android --profile preview --non-interactive
+        env:
+          EXPO_TOKEN: ${{ секреты.EXPO_TOKEN }}

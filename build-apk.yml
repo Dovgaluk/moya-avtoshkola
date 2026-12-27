@@ -1,0 +1,77 @@
+name: Build Android APK (release)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Get source code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Install dependencies
+        run: npm install
+        env:
+          EXPO_NO_TELEMETRY: 1
+
+      - name: Generate Android project
+        run: CI=1 npx expo prebuild --platform android
+        env:
+          EXPO_NO_TELEMETRY: 1
+
+      - name: Build release APK (retry on Maven rate limits)
+        working-directory: android
+        shell: bash
+        run: |
+          chmod +x gradlew
+          for attempt in 1 2 3 4; do
+            echo "Gradle release build attempt ${attempt}/4"
+            if ./gradlew assembleRelease --no-daemon; then
+              break
+            fi
+            if [ "$attempt" -eq 4 ]; then
+              echo "Release build failed after 4 attempts."
+              exit 1
+            fi
+            echo "Build failed; waiting 45 seconds before retry..."
+            sleep 45
+          done
+
+      - name: Verify APK contains the bundled JavaScript
+        run: |
+          APK="android/app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          unzip -l "$APK" | grep -E 'assets/index.android.bundle|assets/.*bundle' || {
+            echo "JavaScript bundle was not found inside the release APK."
+            exit 1
+          }
+
+      - name: Upload release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: moya-avtoshkola-apk-release
+          path: android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 14

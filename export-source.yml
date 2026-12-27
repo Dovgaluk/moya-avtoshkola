@@ -1,0 +1,31 @@
+name: Export source ZIP
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Create source archive
+        run: |
+          zip -r "$GITHUB_WORKSPACE/source-code.zip" . \
+            -x ".git/*" \
+               "node_modules/*" \
+               ".expo/*" \
+               "android/.gradle/*" \
+               "ios/Pods/*"
+
+      - name: Upload source archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: source-code
+          path: source-code.zip
+          retention-days: 7
